@@ -3,6 +3,8 @@ kind: Namespace
 metadata:
   name: northbank
   labels:
+    # Set by hand on purpose: it lets Borderline read this namespace's traffic.
+    borderline.vtalla-hq.github.io/test-namespace: "true"
     borderline.dev/test-target: "true"
     pod-security.kubernetes.io/enforce: restricted
 ---

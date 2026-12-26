@@ -21,7 +21,7 @@ kc -n northbank create configmap vendor-ca --from-file="$certs/vendor-ca.crt" --
 kc -n northbank get configmap trust-bundle >/dev/null 2>&1 ||
   kc -n northbank create configmap trust-bundle --from-file=ca.crt="$certs/vendor-ca.crt"
 
-# <vendor>.<region>.vendor.example -> the vendor's Service, for every pod.
+# Vendor names resolve to the fixed addresses in 30-vendors.yaml, for every pod.
 if ! kc -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' | grep -q vendor.example; then
   corefile="$(mktemp)"
   kc -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' >"$corefile"
@@ -29,8 +29,13 @@ if ! kc -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' | gr
 
 vendor.example:53 {
     errors
-    rewrite name regex ^([a-z]+)\.(.+\.)?vendor\.example\.$ {1}.northbank-vendors.svc.cluster.local answer auto
-    kubernetes cluster.local
+    hosts {
+        203.0.113.11 logs.us-east-1.vendor.example
+        203.0.113.12 errors.eu-west-1.vendor.example
+        203.0.113.13 analytics.vendor.example
+        203.0.113.14 ai.us-west-2.vendor.example
+        203.0.113.15 hooks.ca-west-1.vendor.example
+    }
 }
 DNS
   kc -n kube-system create configmap coredns --from-file=Corefile="$corefile" --dry-run=client -o yaml | kc apply -f -

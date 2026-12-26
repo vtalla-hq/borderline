@@ -1,3 +1,5 @@
+# Each vendor has an address from a documentation range (203.0.113.0/24), so traffic to it
+# looks like traffic leaving the cluster and not like pod or service traffic.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -48,6 +50,7 @@ metadata:
   namespace: northbank-vendors
 spec:
   selector: { app: logs }
+  externalIPs: [203.0.113.11]
   ports:
     - { name: http, port: 80, targetPort: 8080 }
     - { name: https, port: 443, targetPort: 8443 }
@@ -106,6 +109,7 @@ metadata:
   namespace: northbank-vendors
 spec:
   selector: { app: errors }
+  externalIPs: [203.0.113.12]
   ports:
     - { name: http, port: 80, targetPort: 8080 }
     - { name: https, port: 443, targetPort: 8443 }
@@ -164,6 +168,7 @@ metadata:
   namespace: northbank-vendors
 spec:
   selector: { app: analytics }
+  externalIPs: [203.0.113.13]
   ports:
     - { name: http, port: 80, targetPort: 8080 }
     - { name: https, port: 443, targetPort: 8443 }
@@ -222,6 +227,7 @@ metadata:
   namespace: northbank-vendors
 spec:
   selector: { app: ai }
+  externalIPs: [203.0.113.14]
   ports:
     - { name: http, port: 80, targetPort: 8080 }
     - { name: https, port: 443, targetPort: 8443 }
@@ -280,6 +286,7 @@ metadata:
   namespace: northbank-vendors
 spec:
   selector: { app: hooks }
+  externalIPs: [203.0.113.15]
   ports:
     - { name: http, port: 80, targetPort: 8080 }
     - { name: https, port: 443, targetPort: 8443 }
