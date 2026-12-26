@@ -1,0 +1,145 @@
+syntax = "proto3";
+
+package borderline.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/vtalla-hq/borderline/gen/borderline/v1;borderlinev1";
+
+// CollectorService receives what the sensors see. One collector process serves
+// exactly one test run. See docs/CONTRACT.md for the rules around each call.
+service CollectorService {
+  // ReportSensor is a sensor's first call, its 10-second heartbeat and its last call.
+  // The response carries the run_id every other message must repeat.
+  rpc ReportSensor(ReportSensorRequest) returns (ReportSensorResponse);
+  // SendCapture carries one outgoing request: start, body frames, end.
+  rpc SendCapture(stream SendCaptureRequest) returns (SendCaptureResponse);
+  // ReportConnection records one outbound connection seen by eBPF.
+  rpc ReportConnection(ReportConnectionRequest) returns (ReportConnectionResponse);
+  // ReportUnreadable records traffic a sensor saw but could not read.
+  rpc ReportUnreadable(ReportUnreadableRequest) returns (ReportUnreadableResponse);
+}
+
+// ReportService serves the report for the collector's run, while it is running.
+service ReportService {
+  rpc GetReport(GetReportRequest) returns (GetReportResponse);
+}
+
+enum SensorKind {
+  SENSOR_KIND_UNSPECIFIED = 0;
+  SENSOR_KIND_PROXY = 1;
+  SENSOR_KIND_EBPF = 2;
+}
+
+message ReportSensorRequest {
+  SensorKind kind = 1;
+  string instance = 2; // pod name; unique per kind
+  string namespace = 3; // namespace the sensor is reading
+  uint64 dropped_events = 4; // running total of events lost by this instance
+}
+
+message ReportSensorResponse {
+  string run_id = 1;
+}
+
+message Source {
+  string namespace = 1; // required, must be the guarded namespace
+  string workload = 2; // Deployment/StatefulSet/Job name; empty if not resolved
+  string pod = 3;
+  string ip = 4;
+}
+
+message Destination {
+  string host = 1; // lower case, no port, no trailing dot; empty if not known
+  string ip = 2; // the address actually connected to; empty if not known
+  uint32 port = 3; // 1-65535
+}
+
+// Values are bytes because HTTP headers and URLs may hold non-UTF-8 text.
+message Header {
+  string name = 1;
+  bytes value = 2;
+}
+
+message CaptureStart {
+  string capture_id = 1; // UUID chosen by the sensor
+  string run_id = 2;
+  Source source = 3;
+  Destination destination = 4;
+  string method = 5;
+  bytes url = 6; // absolute, exactly as sent, percent-encoding untouched
+  repeated Header headers = 7; // in order, duplicates kept
+  google.protobuf.Timestamp started_at = 8;
+}
+
+enum CaptureOutcome {
+  CAPTURE_OUTCOME_UNSPECIFIED = 0;
+  CAPTURE_OUTCOME_COMPLETE = 1;
+  CAPTURE_OUTCOME_TRUNCATED = 2; // some body bytes were not forwarded
+}
+
+message CaptureEnd {
+  CaptureOutcome outcome = 1;
+  string detail = 2; // why it was truncated
+}
+
+message SendCaptureRequest {
+  oneof frame {
+    CaptureStart start = 1; // first frame only
+    bytes body = 2; // at most 65536 bytes, transfer-encoding removed, content-encoding kept
+    CaptureEnd end = 3; // last frame only
+  }
+}
+
+message SendCaptureResponse {
+  uint32 findings = 1;
+}
+
+enum Route {
+  ROUTE_UNSPECIFIED = 0;
+  ROUTE_PROXY = 1; // connected to the egress proxy
+  ROUTE_CLUSTER = 2; // stayed inside the cluster
+  ROUTE_DIRECT = 3; // left the cluster without the proxy
+}
+
+message ReportConnectionRequest {
+  string connection_id = 1; // UUID chosen by the sensor
+  string run_id = 2;
+  Source source = 3;
+  Destination destination = 4;
+  string protocol = 5; // "tcp" or "udp"
+  Route route = 6;
+  google.protobuf.Timestamp started_at = 7;
+}
+
+message ReportConnectionResponse {}
+
+enum UnreadableReason {
+  UNREADABLE_REASON_UNSPECIFIED = 0;
+  UNREADABLE_REASON_BYPASSED_PROXY = 1; // set by the collector for ROUTE_DIRECT
+  UNREADABLE_REASON_TLS_NOT_INTERCEPTED = 2; // e.g. a pinned certificate
+  UNREADABLE_REASON_UNSUPPORTED_PROTOCOL = 3; // not HTTP
+  UNREADABLE_REASON_TRUNCATED = 4; // capture ended early
+  UNREADABLE_REASON_NOT_DECODED = 5; // matcher could not decode a layer
+  UNREADABLE_REASON_LIMIT_REACHED = 6; // matcher hit a depth or size limit
+}
+
+message ReportUnreadableRequest {
+  string unreadable_id = 1; // UUID chosen by the sensor
+  string run_id = 2;
+  Source source = 3;
+  Destination destination = 4;
+  UnreadableReason reason = 5; // sensors may use TLS_NOT_INTERCEPTED, UNSUPPORTED_PROTOCOL
+  string detail = 6;
+  google.protobuf.Timestamp seen_at = 7;
+}
+
+message ReportUnreadableResponse {}
+
+message GetReportRequest {
+  string run_id = 1;
+}
+
+message GetReportResponse {
+  bytes report_json = 1; // borderline.report/v1, see docs/CONTRACT.md
+}
