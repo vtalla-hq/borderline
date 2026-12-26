@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import type { Crossing, Destination, Location } from './report';
-import { crossingText, orUnknown, placeName, Raw } from './text';
+import { crossingText, orUnknown, placeName, visible } from './text';
 
 /** One road out: what travelled, who sent it, who got it, and the two borders on the way. */
 export function Route(props: { what: ReactNode; workload: string; to: Destination; note?: ReactNode; gap?: boolean }) {
@@ -33,7 +33,18 @@ export function Route(props: { what: ReactNode; workload: string; to: Destinatio
 
 export const Address = ({ to }: { to: Destination }) => (
   <code>
-    <Raw>{to.host || to.ip}</Raw>:{to.port}
+    <bdi>
+      {/* Lets a long host wrap after a dot instead of in the middle of a word. */}
+      {visible(to.host || to.ip)
+        .split(/(?<=\.)/)
+        .map((part, i) => (
+          <Fragment key={i}>
+            {i > 0 && <wbr />}
+            {part}
+          </Fragment>
+        ))}
+    </bdi>
+    :{to.port}
   </code>
 );
 

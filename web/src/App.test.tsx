@@ -82,12 +82,15 @@ it('filters the map and evidence but not the unread traffic, and moves to eviden
 it('compares with an earlier report, and reaches a new leak that a filter hides', async () => {
   const user = await openReport(rawCurrent());
   await user.selectOptions(await screen.findByLabelText('Left Canada'), 'No');
-  await user.upload(screen.getByLabelText('Compare with an earlier report'), asFile(rawEarlier(), 'old.json'));
+  await user.upload(screen.getByLabelText('Compare with earlier'), asFile(rawEarlier(), 'old.json'));
   const box = await screen.findByRole('region', { name: '5 new leaks since the earlier report' });
+  expect(within(box).getByRole('heading', { level: 2 })).toHaveFocus();
   expect(box).toHaveTextContent('The earlier test was itself incomplete');
   expect(box).toHaveTextContent('This does not show that they were fixed');
   await user.click(within(box).getByRole('link', { name: 'Social insurance number (7)' }));
   expect(screen.getByRole('heading', { name: /7\. Social insurance number/ })).toHaveFocus();
+  await user.click(screen.getByRole('button', { name: 'Stop comparing' }));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
 });
 
 it('shows hostile text as text', async () => {

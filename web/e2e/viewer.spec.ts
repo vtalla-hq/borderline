@@ -20,8 +20,15 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(({ page }) => expect(trouble.get(page)).toEqual([]));
 
-const noSidewaysScroll = async (page: Page) =>
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+// Checks the page margin too, since a table can poke into it without causing a scrollbar.
+const fits = async (page: Page) =>
+  expect(
+    await page.evaluate(() => {
+      const edge = document.querySelector('.masthead')!.getBoundingClientRect().right + 1;
+      const over = [...document.querySelectorAll('main *')].filter((n) => n.getBoundingClientRect().right > edge);
+      return [document.documentElement.scrollWidth > innerWidth, over.map((n) => n.outerHTML.slice(0, 80))];
+    }),
+  ).toEqual([false, []]);
 
 test('opens a file without sending anything', async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
@@ -38,11 +45,11 @@ test('opens a file without sending anything', async ({ page }) => {
 test('finds new leaks against the earlier demo and jumps to the evidence', async ({ page }) => {
   await page.getByRole('button', { name: 'View the synthetic demo' }).click();
   await expect(page.getByText('Synthetic demo.')).toBeVisible();
-  await page.getByRole('button', { name: 'Compare with the earlier demo' }).click();
+  await page.getByRole('button', { name: 'Compare with earlier demo' }).click();
   const box = page.getByRole('region', { name: '5 new leaks since the earlier report' });
   await box.getByRole('link', { name: 'Postal code (1)' }).click();
   await expect(page.getByRole('heading', { name: /^1\. Postal code sent by support-bot/ })).toBeInViewport();
-  await noSidewaysScroll(page);
+  await fits(page);
 });
 
 test('works with the keyboard alone', async ({ page }) => {
@@ -78,7 +85,7 @@ test('a hostile report stays inert and cannot fake a host name', async ({ page }
   await expect(page.getByText('evil[U+202E]moc.knab').first()).toBeVisible();
   await expect(page.locator('img')).toHaveCount(0);
   expect(dialog).toBe(false);
-  await noSidewaysScroll(page);
+  await fits(page);
 });
 
 test('the browser itself refuses uploads and markup', async ({ page }) => {
@@ -107,13 +114,15 @@ for (const colorScheme of ['light', 'dark'] as const)
       await page.evaluate(() => document.fonts.ready);
       const { violations } = await new AxeBuilder({ page }).analyze();
       expect(violations.map((v) => `${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
-      await noSidewaysScroll(page);
+      await fits(page);
       await page.screenshot({ path: `screenshots/${info.project.name}-${colorScheme}-${name}.png`, fullPage: true });
     };
     await check('start');
     await page.getByRole('button', { name: 'View the synthetic demo' }).click();
     await check('report');
-    await page.getByRole('button', { name: 'Compare with the earlier demo' }).click();
+    await page.getByRole('button', { name: 'Compare with earlier demo' }).click();
     await page.getByText('Identifiers').first().click();
     await check('compare');
+    await page.setViewportSize({ width: 320, height: 700 });
+    await fits(page);
   });

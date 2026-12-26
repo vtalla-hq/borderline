@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode, type Ref } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import {
   applyFilters,
   compare,
@@ -183,35 +183,26 @@ function VerdictBlock(props: {
 }
 
 function BorderTable({ leaks }: { leaks: Leak[] }) {
-  const row = (name: string, side: 'left_quebec' | 'left_canada') => {
-    const n = (text: string) => leaks.filter((l) => crossingText(l.destination.location[side]) === text).length;
-    return (
-      <tr>
-        <th scope="row">{name}</th>
-        <td>{n('Yes, confirmed')}</td>
-        <td>{n('Yes, likely')}</td>
-        <td>{n('Unknown')}</td>
-        <td>{n('No, likely')}</td>
-        <td>{n('No, confirmed')}</td>
-      </tr>
-    );
-  };
+  const count = (side: 'left_quebec' | 'left_canada', result: string) =>
+    leaks.filter((l) => crossingText(l.destination.location[side]) === result).length;
   return (
     <table className="borders">
       <caption>Leaks by border crossed</caption>
       <thead>
         <tr>
           <td />
-          <th scope="col">Yes, confirmed</th>
-          <th scope="col">Yes, likely</th>
-          <th scope="col">Unknown</th>
-          <th scope="col">No, likely</th>
-          <th scope="col">No, confirmed</th>
+          <th scope="col">Left Quebec</th>
+          <th scope="col">Left Canada</th>
         </tr>
       </thead>
       <tbody>
-        {row('Left Quebec', 'left_quebec')}
-        {row('Left Canada', 'left_canada')}
+        {['Yes, confirmed', 'Yes, likely', 'Unknown', 'No, likely', 'No, confirmed'].map((result) => (
+          <tr key={result}>
+            <th scope="row">{result}</th>
+            <td>{count('left_quebec', result)}</td>
+            <td>{count('left_canada', result)}</td>
+          </tr>
+        ))}
       </tbody>
     </table>
   );
@@ -541,6 +532,8 @@ function LocationEvidence({ of }: { of: Pick<Finding, 'destination'> }) {
 function CompareBlock(props: { current: Report; leaks: NumberedLeak[]; other: NonNullable<Other>; goTo: (n: number) => void }) {
   const { current, leaks, other, goTo } = props;
   const diff = useMemo(() => compare(other.report, leaks, current), [other, leaks, current]);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), [other]);
   const line = (l: Leak, what: ReactNode) => (
     <>
       {what} from <strong>{orUnknown(l.workload, 'service')}</strong> to{' '}
@@ -549,7 +542,7 @@ function CompareBlock(props: { current: Report; leaks: NumberedLeak[]; other: No
   );
   return (
     <section aria-labelledby="compare-title" className="compare">
-      <h2 id="compare-title">
+      <h2 id="compare-title" ref={title} tabIndex={-1}>
         {diff.added.length === 0 ? 'No new leaks' : plural(diff.added.length, 'new leak', 'new leaks')} since the earlier
         report
       </h2>

@@ -10,7 +10,7 @@ type Opened = { report: Report; name: string; demo: boolean };
 // Shown on every screen in the viewer's own words, so a file can't remove or replace it.
 const NOTICE =
   'This is a technical test, not legal advice. A location is where a network address appears to be, ' +
-  'not where a vendor stores data. No result here means an app is safe or complies with a law.';
+  'not where a vendor stores data. This test cannot show that an app is safe or complies with a law.';
 
 export function App() {
   const [main, setMain] = useState<Opened | null>(null);
@@ -54,15 +54,18 @@ export function App() {
         </p>
         {main && (
           <div className="actions">
-            <FileButton label="Open another report" onFile={(f) => open(f, show)} />
-            <FileButton label="Compare with an earlier report" onFile={(f) => open(f, setOther)} />
+            <FileButton label="Open another" onFile={(f) => open(f, show)} />
+            <FileButton label="Compare with earlier" onFile={(f) => open(f, setOther)} />
             {main.demo && !other && (
               <button type="button" onClick={() => setOther(demo(earlier, 'earlier demo report'))}>
-                Compare with the earlier demo
+                Compare with earlier demo
               </button>
             )}
             {other && (
-              <button type="button" onClick={() => setOther(null)}>
+              <button type="button" onClick={() => {
+                setOther(null);
+                heading.current?.focus(); // this button is about to disappear
+              }}>
                 Stop comparing
               </button>
             )}
