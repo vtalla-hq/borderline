@@ -1,0 +1,289 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logs
+  namespace: northbank-vendors
+  labels: { app: logs }
+spec:
+  replicas: 1 # received records are in memory
+  selector:
+    matchLabels: { app: logs }
+  template:
+    metadata:
+      labels: { app: logs }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: vendor
+          image: northbank/vendors:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: VENDOR_NAME, value: logs }
+            - { name: HTTP_ADDR, value: ":8080" }
+            - { name: HTTPS_ADDR, value: ":8443" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 9900 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: certs
+          secret: { secretName: vendor-tls }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: logs
+  namespace: northbank-vendors
+spec:
+  selector: { app: logs }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+    - { name: https, port: 443, targetPort: 8443 }
+    - { name: syslog, port: 5514, targetPort: 5514 }
+    - { name: syslog-tls, port: 6514, targetPort: 6514 }
+    - { name: statsd, port: 8125, targetPort: 8125, protocol: UDP }
+    - { name: control, port: 9900, targetPort: 9900 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: errors
+  namespace: northbank-vendors
+  labels: { app: errors }
+spec:
+  replicas: 1 # received records are in memory
+  selector:
+    matchLabels: { app: errors }
+  template:
+    metadata:
+      labels: { app: errors }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: vendor
+          image: northbank/vendors:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: VENDOR_NAME, value: errors }
+            - { name: HTTP_ADDR, value: ":8080" }
+            - { name: HTTPS_ADDR, value: ":8443" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 9900 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: certs
+          secret: { secretName: vendor-tls }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: errors
+  namespace: northbank-vendors
+spec:
+  selector: { app: errors }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+    - { name: https, port: 443, targetPort: 8443 }
+    - { name: syslog, port: 5514, targetPort: 5514 }
+    - { name: syslog-tls, port: 6514, targetPort: 6514 }
+    - { name: statsd, port: 8125, targetPort: 8125, protocol: UDP }
+    - { name: control, port: 9900, targetPort: 9900 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytics
+  namespace: northbank-vendors
+  labels: { app: analytics }
+spec:
+  replicas: 1 # received records are in memory
+  selector:
+    matchLabels: { app: analytics }
+  template:
+    metadata:
+      labels: { app: analytics }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: vendor
+          image: northbank/vendors:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: VENDOR_NAME, value: analytics }
+            - { name: HTTP_ADDR, value: ":8080" }
+            - { name: HTTPS_ADDR, value: ":8443" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 9900 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: certs
+          secret: { secretName: vendor-tls }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: analytics
+  namespace: northbank-vendors
+spec:
+  selector: { app: analytics }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+    - { name: https, port: 443, targetPort: 8443 }
+    - { name: syslog, port: 5514, targetPort: 5514 }
+    - { name: syslog-tls, port: 6514, targetPort: 6514 }
+    - { name: statsd, port: 8125, targetPort: 8125, protocol: UDP }
+    - { name: control, port: 9900, targetPort: 9900 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ai
+  namespace: northbank-vendors
+  labels: { app: ai }
+spec:
+  replicas: 1 # received records are in memory
+  selector:
+    matchLabels: { app: ai }
+  template:
+    metadata:
+      labels: { app: ai }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: vendor
+          image: northbank/vendors:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: VENDOR_NAME, value: ai }
+            - { name: HTTP_ADDR, value: ":8080" }
+            - { name: HTTPS_ADDR, value: ":8443" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 9900 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: certs
+          secret: { secretName: vendor-tls }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ai
+  namespace: northbank-vendors
+spec:
+  selector: { app: ai }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+    - { name: https, port: 443, targetPort: 8443 }
+    - { name: syslog, port: 5514, targetPort: 5514 }
+    - { name: syslog-tls, port: 6514, targetPort: 6514 }
+    - { name: statsd, port: 8125, targetPort: 8125, protocol: UDP }
+    - { name: control, port: 9900, targetPort: 9900 }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hooks
+  namespace: northbank-vendors
+  labels: { app: hooks }
+spec:
+  replicas: 1 # received records are in memory
+  selector:
+    matchLabels: { app: hooks }
+  template:
+    metadata:
+      labels: { app: hooks }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: vendor
+          image: northbank/vendors:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: VENDOR_NAME, value: hooks }
+            - { name: HTTP_ADDR, value: ":8080" }
+            - { name: HTTPS_ADDR, value: ":8443" }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 9900 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: certs, mountPath: /certs, readOnly: true }
+      volumes:
+        - name: certs
+          secret: { secretName: vendor-tls }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hooks
+  namespace: northbank-vendors
+spec:
+  selector: { app: hooks }
+  ports:
+    - { name: http, port: 80, targetPort: 8080 }
+    - { name: https, port: 443, targetPort: 8443 }
+    - { name: syslog, port: 5514, targetPort: 5514 }
+    - { name: syslog-tls, port: 6514, targetPort: 6514 }
+    - { name: statsd, port: 8125, targetPort: 8125, protocol: UDP }
+    - { name: control, port: 9900, targetPort: 9900 }

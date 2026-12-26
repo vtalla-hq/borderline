@@ -1,0 +1,33 @@
+# One visit by three made-up customers. Delete the job before applying it again.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: driver
+  namespace: northbank
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels: { app: driver }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: driver
+          image: northbank/driver:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: WEB_URL, value: "http://web:8080" }
+            - { name: CUSTOMER_COUNT, value: "3" }
+            - { name: RUN_BATCH, value: "true" }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }

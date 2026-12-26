@@ -1,0 +1,274 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: northbank
+  labels: { app: web }
+spec:
+  replicas: 1 # state is in memory
+  selector:
+    matchLabels: { app: web }
+  template:
+    metadata:
+      labels: { app: web }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: web
+          image: northbank/web:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: bank-env }
+            - configMapRef: { name: egress-proxy, optional: true }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 64Mi }
+            limits: { memory: 128Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: trust, mountPath: /certs/trust, readOnly: true }
+            - { name: vendor-ca, mountPath: /certs/vendor, readOnly: true }
+      volumes:
+        - name: trust
+          configMap: { name: trust-bundle }
+        - name: vendor-ca
+          configMap: { name: vendor-ca }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: northbank
+spec:
+  selector: { app: web }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: accounts
+  namespace: northbank
+  labels: { app: accounts }
+spec:
+  replicas: 1 # state is in memory
+  selector:
+    matchLabels: { app: accounts }
+  template:
+    metadata:
+      labels: { app: accounts }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: accounts
+          image: northbank/accounts:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: bank-env }
+            - configMapRef: { name: egress-proxy, optional: true }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: trust, mountPath: /certs/trust, readOnly: true }
+            - { name: vendor-ca, mountPath: /certs/vendor, readOnly: true }
+      volumes:
+        - name: trust
+          configMap: { name: trust-bundle }
+        - name: vendor-ca
+          configMap: { name: vendor-ca }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: accounts
+  namespace: northbank
+spec:
+  selector: { app: accounts }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payments
+  namespace: northbank
+  labels: { app: payments }
+spec:
+  replicas: 1 # state is in memory
+  selector:
+    matchLabels: { app: payments }
+  template:
+    metadata:
+      labels: { app: payments }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: payments
+          image: northbank/payments:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: bank-env }
+            - configMapRef: { name: egress-proxy, optional: true }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 48Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: trust, mountPath: /certs/trust, readOnly: true }
+            - { name: vendor-ca, mountPath: /certs/vendor, readOnly: true }
+      volumes:
+        - name: trust
+          configMap: { name: trust-bundle }
+        - name: vendor-ca
+          configMap: { name: vendor-ca }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payments
+  namespace: northbank
+spec:
+  selector: { app: payments }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: support
+  namespace: northbank
+  labels: { app: support }
+spec:
+  replicas: 1 # state is in memory
+  selector:
+    matchLabels: { app: support }
+  template:
+    metadata:
+      labels: { app: support }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: support
+          image: northbank/support:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: bank-env }
+            - configMapRef: { name: egress-proxy, optional: true }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 96Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: trust, mountPath: /certs/trust, readOnly: true }
+            - { name: vendor-ca, mountPath: /certs/vendor, readOnly: true }
+      volumes:
+        - name: trust
+          configMap: { name: trust-bundle }
+        - name: vendor-ca
+          configMap: { name: vendor-ca }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: support
+  namespace: northbank
+spec:
+  selector: { app: support }
+  ports: [{ port: 8080, targetPort: 8080 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: statements
+  namespace: northbank
+  labels: { app: statements }
+spec:
+  replicas: 1 # state is in memory
+  selector:
+    matchLabels: { app: statements }
+  template:
+    metadata:
+      labels: { app: statements }
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: statements
+          image: northbank/statements:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8080 }]
+          envFrom:
+            - configMapRef: { name: bank-env }
+            - configMapRef: { name: egress-proxy, optional: true }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 3
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 96Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: trust, mountPath: /certs/trust, readOnly: true }
+            - { name: vendor-ca, mountPath: /certs/vendor, readOnly: true }
+      volumes:
+        - name: trust
+          configMap: { name: trust-bundle }
+        - name: vendor-ca
+          configMap: { name: vendor-ca }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: statements
+  namespace: northbank
+spec:
+  selector: { app: statements }
+  ports: [{ port: 8080, targetPort: 8080 }]

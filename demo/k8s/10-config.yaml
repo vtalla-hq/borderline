@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bank-env
+  namespace: northbank
+data:
+  LOGS_URL: "https://logs.us-east-1.vendor.example"
+  ERRORS_URL: "https://errors.eu-west-1.vendor.example"
+  ANALYTICS_URL: "http://analytics.vendor.example"
+  RISK_URL: "https://analytics.vendor.example"
+  AI_URL: "https://ai.us-west-2.vendor.example"
+  HOOKS_URL: "https://hooks.ap-southeast-2.vendor.example"
+  SYSLOG_ADDR: "logs.us-east-1.vendor.example:5514"
+  JOURNAL_ADDR: "logs.us-east-1.vendor.example:6514"
+  JOURNAL_CA_FILE: "/certs/vendor/vendor-ca.crt"
+  METRICS_ADDR: "analytics.vendor.example:8125"
+  NO_PROXY: "localhost,127.0.0.1,web,accounts,payments,support,statements,.svc,.cluster.local"
+  SSL_CERT_FILE: "/certs/trust/ca.crt"
+  NODE_EXTRA_CA_CERTS: "/certs/trust/ca.crt"
+  BATCH_DELAY_SECONDS: "3600"
