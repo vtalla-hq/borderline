@@ -53,7 +53,7 @@ borderline run --namespace bank-test --people 5 --people-out people.json \
 2. The database is migrated. The run gets an ID, its fake people are generated and their markers stored.
 3. The people file is written, and the collector starts listening on `--listen`.
 4. The command waits up to `--sensor-timeout` for one proxy and one eBPF sensor. If either is missing the run continues, and the report says `incomplete`.
-5. The command after `--` runs with `BORDERLINE_RUN_ID` and `BORDERLINE_PEOPLE_FILE` set. It seeds the fake people and uses the app. With no command, the run lasts for `--duration` or until interrupted.
+5. The command after `--` runs with `BORDERLINE_RUN_ID`, `BORDERLINE_PEOPLE_FILE` (absolute path) and `BORDERLINE_COLLECTOR` (address) set. It seeds the fake people and uses the app. With no command, the run lasts for `--duration` or until interrupted.
 6. After `--settle`, the collector stops, the run is marked finished, and the report is written.
 
 | Flag of `run` | Default | Meaning |
@@ -134,6 +134,8 @@ People file, `borderline.people/v1`. A generated example is in `docs/examples/pe
 }
 ```
 
+An app rarely uses these exact names. Whatever seeds it does the mapping. For the demo bank: `name` is `given_name` + space + `family_name`, `address` is `street_address`, and the other names match.
+
 **Forms**: other normal ways to write a value, such as `5145550142` for a phone number. `people.Forms(field, value)` lists them, the value itself always being the leading entry. Matchers search for every form, byte for byte. Case changes, hashing, encryption and paraphrasing are not covered, and leaks hidden that way will be missed.
 
 Date of birth, phone and postal code have small value spaces, so an app's own data can contain the same value by chance. Check the excerpt.
@@ -184,7 +186,11 @@ type Matcher interface {
 
 The collector calls `Scan` once for the URL, once per header and once for the body, always reading from a stream. `Result.Hits` are markers found. `Result.Gaps` are parts it could not decode; each becomes an unreadable entry. An error means the scan itself failed.
 
-`Hit.Steps` lists the decoding layers, outermost at the left. Allowed values: `gzip`, `zlib`, `base64`, `base64url`, `hex`, `percent`, `json`, `form`, `multipart`. Empty means the marker was in plain sight.
+`Scan` returns at most one hit per marker, the one with the fewest steps. One Matcher is shared by all captures of a run, so `Scan` must be safe to call from many goroutines.
+
+`Hit.Steps` lists the layers that were undone, outermost at the left. Allowed values: `gzip`, `zlib`, `base64`, `base64url`, `hex`, `percent`, `json`, `form`, `multipart`. Empty means no decoding was needed. The plain-text baseline always gives an empty list.
+
+The baseline reports compressed bodies as gaps. It cannot tell that a base64 string hides something, so its reports carry that limit in `notice`.
 
 ## 7. Location (Go)
 
@@ -226,7 +232,7 @@ This is where the network endpoint appears to be, not where the vendor stores da
 | `findings` | each occurrence with its evidence |
 | `unreadable` | traffic nobody could read |
 
-`leaks[]`: `fingerprint`, `new` (true when not in the baseline), `field`, `workload`, `destination`, `people` (sorted person IDs), `count`, `first_seen`, `finding_ids`.
+`leaks[]`: `fingerprint`, `new` (true when not in the baseline), `field`, `workload`, `destination`, `people` (sorted person IDs), `count`, `first_seen`, `finding_ids`. One host can resolve to addresses in several places; `destination` is then the one furthest from home (left Canada, then unknown, then stayed), and `findings` has them all.
 
 `findings[]`: `id`, `fingerprint`, `field`, `marker` (`run_id`, `person_id`, `value`), `source` (`namespace`, `workload`, `pod`, `ip`), `destination`, `evidence`, `found_at`.
 
