@@ -1,0 +1,176 @@
+name: northbank-demo
+
+# Fake bank and fake vendors on one laptop. The "bank" network has no route to the
+# internet, so nothing here can reach a real host.
+
+x-bank-env: &bank-env
+  LOGS_URL: https://${LOGS_HOST:-logs.us-east-1.vendor.example}
+  ERRORS_URL: https://${ERRORS_HOST:-errors.eu-west-1.vendor.example}
+  ANALYTICS_URL: http://${ANALYTICS_HOST:-analytics.vendor.example}
+  RISK_URL: https://${ANALYTICS_HOST:-analytics.vendor.example}
+  AI_URL: https://${AI_HOST:-ai.us-west-2.vendor.example}
+  HOOKS_URL: https://${HOOKS_HOST:-hooks.ap-southeast-2.vendor.example}
+  SYSLOG_ADDR: ${LOGS_HOST:-logs.us-east-1.vendor.example}:5514
+  JOURNAL_ADDR: ${LOGS_HOST:-logs.us-east-1.vendor.example}:6514
+  JOURNAL_CA_FILE: /certs/vendor-ca.crt
+  METRICS_ADDR: ${ANALYTICS_HOST:-analytics.vendor.example}:8125
+  HTTP_PROXY: ${DEMO_PROXY:-}
+  HTTPS_PROXY: ${DEMO_PROXY:-}
+  NO_PROXY: localhost,127.0.0.1,web,accounts,payments,support,statements
+  SSL_CERT_FILE: ${DEMO_CA_PATH:-/certs/vendor-ca.crt}
+  NODE_EXTRA_CA_CERTS: ${DEMO_CA_PATH:-/certs/vendor-ca.crt}
+
+x-hardened: &hardened
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-after-certs: &after-certs
+  certs: { condition: service_completed_successfully }
+
+services:
+  certs:
+    build: ./vendors
+    image: northbank/vendors:dev
+    user: "0:0"
+    network_mode: none
+    volumes: [./certs:/certs]
+    command:
+      - gencert
+      - /certs
+      - ${LOGS_HOST:-logs.us-east-1.vendor.example}
+      - ${ERRORS_HOST:-errors.eu-west-1.vendor.example}
+      - ${ANALYTICS_HOST:-analytics.vendor.example}
+      - ${AI_HOST:-ai.us-west-2.vendor.example}
+      - ${HOOKS_HOST:-hooks.ap-southeast-2.vendor.example}
+
+  web:
+    build: ./services/web
+    image: northbank/web:dev
+    environment: *bank-env
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks: [bank, edge]
+    mem_limit: 128m
+    ports: ["127.0.0.1:${WEB_PORT:-18080}:8080"]
+
+  accounts:
+    build: ./services/accounts
+    image: northbank/accounts:dev
+    environment: *bank-env
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks: [bank]
+    mem_limit: 48m
+
+  payments:
+    build: ./services/payments
+    image: northbank/payments:dev
+    environment: *bank-env
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks: [bank]
+    mem_limit: 48m
+
+  support:
+    build: ./services/support
+    image: northbank/support:dev
+    environment: *bank-env
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks: [bank]
+    mem_limit: 96m
+
+  statements:
+    build: ./services/statements
+    image: northbank/statements:dev
+    environment:
+      <<: *bank-env
+      BATCH_DELAY_SECONDS: ${BATCH_DELAY_SECONDS:-3600}
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks: [bank]
+    mem_limit: 96m
+
+  vendor-logs:
+    image: northbank/vendors:dev
+    pull_policy: never
+    environment: { VENDOR_NAME: logs }
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks:
+      bank: { aliases: ["${LOGS_HOST:-logs.us-east-1.vendor.example}"] }
+      edge: {}
+    mem_limit: 48m
+    ports: ["127.0.0.1:19901:9900"]
+
+  vendor-errors:
+    image: northbank/vendors:dev
+    pull_policy: never
+    environment: { VENDOR_NAME: errors }
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks:
+      bank: { aliases: ["${ERRORS_HOST:-errors.eu-west-1.vendor.example}"] }
+      edge: {}
+    mem_limit: 48m
+    ports: ["127.0.0.1:19902:9900"]
+
+  vendor-analytics:
+    image: northbank/vendors:dev
+    pull_policy: never
+    environment: { VENDOR_NAME: analytics }
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks:
+      bank: { aliases: ["${ANALYTICS_HOST:-analytics.vendor.example}"] }
+      edge: {}
+    mem_limit: 48m
+    ports: ["127.0.0.1:19903:9900"]
+
+  vendor-ai:
+    image: northbank/vendors:dev
+    pull_policy: never
+    environment: { VENDOR_NAME: ai }
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks:
+      bank: { aliases: ["${AI_HOST:-ai.us-west-2.vendor.example}"] }
+      edge: {}
+    mem_limit: 48m
+    ports: ["127.0.0.1:19904:9900"]
+
+  vendor-hooks:
+    image: northbank/vendors:dev
+    pull_policy: never
+    environment: { VENDOR_NAME: hooks }
+    <<: *hardened
+    depends_on: *after-certs
+    volumes: [./certs:/certs:ro]
+    networks:
+      bank: { aliases: ["${HOOKS_HOST:-hooks.ap-southeast-2.vendor.example}"] }
+      edge: {}
+    mem_limit: 48m
+    ports: ["127.0.0.1:19905:9900"]
+
+  driver:
+    build: ./driver
+    image: northbank/driver:dev
+    profiles: [driver]
+    environment: { WEB_URL: "http://web:8080" }
+    networks: [bank]
+    mem_limit: 48m
+
+networks:
+  bank: { internal: true }
+  edge: {}
