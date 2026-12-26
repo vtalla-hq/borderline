@@ -35,14 +35,18 @@ optional driver container.
 `up.sh` adds a `vendor.example` block to the cluster's CoreDNS so the vendor names
 resolve, and refuses clusters that kind didn't make. k3s would need the same DNS block in
 its own `coredns-custom` ConfigMap; that isn't tested. The bank runs in `northbank`,
-labelled `borderline.dev/test-target: "true"`. The vendors run in `northbank-vendors`
-without the label, because they stand for the outside world.
+labelled `borderline.vtalla-hq.github.io/test-namespace: "true"` (what Borderline checks)
+and `borderline.dev/test-target: "true"`. The vendors run in `northbank-vendors`
+without those labels, because they stand for the outside world. Each has an address in
+203.0.113.0/24, a range reserved for documentation, set through the Service `externalIPs`
+field. A connection sensor therefore sees an address outside the pod and service ranges.
 
 ## Planting your own people
 
 `POST /api/customers` takes `name`, `email`, `phone`, `postal_code`, `sin`, `address`,
 `date_of_birth`, `account_number` (all required) and `note`. It returns the record with an
-`id`. The driver takes a JSON list of the same records:
+`id`. The driver takes a JSON list of the same records, or the `borderline.people/v1` file
+that `borderline run` writes. It reads `BORDERLINE_PEOPLE_FILE` by itself:
 
     python3 driver/driver.py --customers people.json --run-batch
 
