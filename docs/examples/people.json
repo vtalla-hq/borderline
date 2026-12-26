@@ -1,0 +1,31 @@
+{
+  "schema": "borderline.people/v1",
+  "notice": "Synthetic test data. These people do not exist.",
+  "run_id": "r042-9f3ac1d2",
+  "people": [
+    {
+      "person_id": "p01",
+      "given_name": "Testdataku",
+      "family_name": "Fauxmavocusa",
+      "email": "fake.jjjg25@example.org",
+      "phone": "+1-709-555-0160",
+      "sin": "504 834 175",
+      "date_of_birth": "1932-01-31",
+      "street_address": "438 rue Imaginaire-Monopi",
+      "postal_code": "H3H 1H6",
+      "account_number": "999014350760"
+    },
+    {
+      "person_id": "p02",
+      "given_name": "Testgumoki",
+      "family_name": "Fauxpupeciga",
+      "email": "fake.qcfweq@example.com",
+      "phone": "+1-873-555-0149",
+      "sin": "291 538 610",
+      "date_of_birth": "1943-01-02",
+      "street_address": "7352 rue Imaginaire-Rigepa",
+      "postal_code": "G3Y 7N6",
+      "account_number": "999032384749"
+    }
+  ]
+}
