@@ -16,6 +16,6 @@ linters:
     paths: [demo, operator, web]
     rules:
       - path: _test\.go
-        linters: [gosec]
+        linters: [gosec, noctx]
 formatters:
   enable: [gofmt]

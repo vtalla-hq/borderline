@@ -9,7 +9,7 @@ POSTGRES_IMAGE   := postgres:18.7-alpine3.25
 DB_CONTAINER := borderline-test-db
 DB_URL := postgres://borderline:borderline@127.0.0.1:55432/borderline?sslmode=disable
 
-.PHONY: build test test-db fuzz lint proto examples secrets tools db-up db-down
+.PHONY: build test test-db fuzz lint proto examples secrets tools proto-tools db-up db-down
 
 build:
 	go build -o bin/borderline ./cmd/borderline
@@ -39,10 +39,12 @@ examples:
 secrets:
 	gitleaks git --no-banner --redact .
 
-tools:
-	go install github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
+tools: proto-tools
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_VERSION)
 	go install github.com/zricethezav/gitleaks/v8@$(GITLEAKS_VERSION)
+
+proto-tools:
+	go install github.com/bufbuild/buf/cmd/buf@$(BUF_VERSION)
 	go install google.golang.org/protobuf/cmd/protoc-gen-go@$(PGEN_GO_VERSION)
 	go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PGEN_GRPC_VERSION)
 
