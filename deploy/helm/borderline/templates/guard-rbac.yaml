@@ -1,0 +1,24 @@
+# What the safety guard needs: reading the label of the one test namespace. Nothing in this
+# chart may change a namespace.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: borderline-guard
+  labels: {{- include "borderline.labels" "guard" | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    resourceNames: [{{ include "borderline.testNamespace" . | quote }}]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: borderline-guard
+  labels: {{- include "borderline.labels" "guard" | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: borderline-guard }
+subjects:
+  - { kind: ServiceAccount, name: borderline-operator, namespace: {{ .Release.Namespace }} }
+  - { kind: ServiceAccount, name: borderline-collector, namespace: {{ .Release.Namespace }} }
+  - { kind: ServiceAccount, name: borderline-ebpf, namespace: {{ .Release.Namespace }} }
+  - { kind: ServiceAccount, name: borderline-proxy, namespace: {{ .Values.testNamespace }} }

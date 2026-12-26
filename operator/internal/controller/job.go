@@ -39,8 +39,8 @@ func (c Config) job(t *v1alpha1.ResidencyTest) *batchv1.Job {
 
 	args := []string{"run", "--namespace", t.Spec.TargetNamespace, "--people", fmt.Sprint(t.Spec.People), "--matcher", t.Spec.Matcher,
 		"--listen", "0.0.0.0:7443", "--tls-cert", tlsDir + "/tls.crt", "--tls-key", tlsDir + "/tls.key", "--tls-client-ca", tlsDir + "/ca.crt",
-		// Sensors were waiting for this pod, so their next connection attempt may take a while.
-		"--sensor-timeout", "90s",
+		// The sensors have been waiting for this pod, and gRPC waits up to 2 minutes between attempts.
+		"--sensor-timeout", "150s",
 		// The pod's log is the one place the full report can be read from without the database.
 		"--people-out", workDir + "/people.json", "--report-out", "/dev/stdout", "--summary-out", "/dev/termination-log", "--check"}
 

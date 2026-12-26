@@ -1,0 +1,6 @@
+apiVersion: v2
+name: borderline
+description: Traces fake customer data that leaves one labelled test namespace. For test clusters you control only.
+type: application
+version: 0.1.0
+appVersion: dev

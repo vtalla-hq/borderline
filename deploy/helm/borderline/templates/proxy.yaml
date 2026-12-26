@@ -1,0 +1,106 @@
+{{- $ns := include "borderline.testNamespace" . -}}
+# The proxy lives in the test namespace, where the eBPF sensor looks for its Service.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: borderline-proxy
+  namespace: {{ $ns }}
+  labels: {{- include "borderline.labels" "proxy" | nindent 4 }}
+---
+# To name the workload behind an address.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: borderline-sensors
+  namespace: {{ $ns }}
+  labels: {{- include "borderline.labels" "sensors" | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: [pods, services]
+    verbs: [list, watch]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: borderline-sensors
+  namespace: {{ $ns }}
+  labels: {{- include "borderline.labels" "sensors" | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: borderline-sensors }
+subjects:
+  - { kind: ServiceAccount, name: borderline-proxy, namespace: {{ $ns }} }
+  - { kind: ServiceAccount, name: borderline-ebpf, namespace: {{ .Release.Namespace }} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: borderline-proxy
+  namespace: {{ $ns }}
+  labels: {{- include "borderline.labels" "proxy" | nindent 4 }}
+spec:
+  selector: {{- include "borderline.labels" "proxy" | nindent 4 }}
+  ports: [{ name: proxy, port: 3128, targetPort: proxy }]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: borderline-proxy
+  namespace: {{ $ns }}
+  labels: {{- include "borderline.labels" "proxy" | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels: {{- include "borderline.labels" "proxy" | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports: [{ port: proxy }]
+      from: [{ podSelector: {} }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: borderline-proxy
+  namespace: {{ $ns }}
+  labels: {{- include "borderline.labels" "proxy" | nindent 4 }}
+spec:
+  # Each process makes its own CA, so two could not serve the same app.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "borderline.labels" "proxy" | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "borderline.labels" "proxy" | nindent 8 }}
+    spec:
+      serviceAccountName: borderline-proxy
+      securityContext: {{- include "borderline.podSecurity" . | nindent 8 }}
+      containers:
+        - name: proxy
+          image: {{ .Values.images.proxy }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args:
+            {{- include "borderline.sensorArgs" . | nindent 12 }}
+            - --listen=:3128
+            {{- if .Values.proxy.upstreamCAConfigMap }}
+            - --upstream-ca=/etc/borderline/upstream/ca.crt
+            {{- end }}
+          ports: [{ name: proxy, containerPort: 3128 }]
+          readinessProbe:
+            httpGet: { path: /healthz, port: proxy }
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext: {{- include "borderline.containerSecurity" . | nindent 12 }}
+          volumeMounts:
+            - { name: tls, mountPath: /etc/borderline/tls, readOnly: true }
+            {{- if .Values.proxy.upstreamCAConfigMap }}
+            - { name: upstream, mountPath: /etc/borderline/upstream, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: tls
+          secret: { secretName: {{ .Values.tlsSecrets.proxy }} }
+        {{- if .Values.proxy.upstreamCAConfigMap }}
+        - name: upstream
+          configMap: { name: {{ .Values.proxy.upstreamCAConfigMap }} }
+        {{- end }}

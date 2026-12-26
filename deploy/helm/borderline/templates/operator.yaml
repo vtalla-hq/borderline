@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: borderline-operator
+  labels: {{- include "borderline.labels" "operator" | nindent 4 }}
+---
+# Only this namespace. Whoever may create ResidencyTests or Jobs here can use the database
+# and TLS secrets, so keep other people's workloads out of it.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: borderline-operator
+  labels: {{- include "borderline.labels" "operator" | nindent 4 }}
+rules:
+  - apiGroups: [borderline.vtalla-hq.github.io]
+    resources: [residencytests]
+    verbs: [get, list, watch]
+  - apiGroups: [borderline.vtalla-hq.github.io]
+    resources: [residencytests/status, residencytests/finalizers]
+    verbs: [update]
+  - apiGroups: [batch]
+    resources: [jobs]
+    verbs: [get, list, watch, create]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: borderline-operator
+  labels: {{- include "borderline.labels" "operator" | nindent 4 }}
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: borderline-operator }
+subjects:
+  - { kind: ServiceAccount, name: borderline-operator, namespace: {{ .Release.Namespace }} }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: borderline-operator
+  labels: {{- include "borderline.labels" "operator" | nindent 4 }}
+spec:
+  # Two at once could start two tests at once, so there is never more than one.
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "borderline.labels" "operator" | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "borderline.labels" "operator" | nindent 8 }}
+    spec:
+      serviceAccountName: borderline-operator
+      securityContext: {{- include "borderline.podSecurity" . | nindent 8 }}
+      containers:
+        - name: operator
+          image: {{ .Values.images.operator }}
+          imagePullPolicy: {{ .Values.images.pullPolicy }}
+          args:
+            - --namespace={{ .Release.Namespace }}
+            - --borderline-image={{ .Values.images.borderline }}
+            - --service-account=borderline-collector
+            - --database-secret={{ .Values.databaseSecret }}
+            - --tls-secret={{ .Values.tlsSecrets.collector }}
+          ports: [{ name: health, containerPort: 8081 }]
+          livenessProbe:
+            httpGet: { path: /healthz, port: health }
+          readinessProbe:
+            httpGet: { path: /readyz, port: health }
+          resources:
+            requests: { cpu: 10m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          securityContext: {{- include "borderline.containerSecurity" . | nindent 12 }}

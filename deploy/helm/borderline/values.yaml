@@ -1,0 +1,32 @@
+# The one namespace to test (required). It must exist and carry the label
+# borderline.vtalla-hq.github.io/test-namespace=true, which a person adds. This chart never does.
+testNamespace: ""
+
+images:
+  # No images are published. deploy/install-kind.sh builds these from source.
+  borderline: borderline:dev
+  proxy: borderline-proxy:dev
+  ebpf: borderline-ebpf:dev
+  operator: borderline-operator:dev
+  pullPolicy: IfNotPresent
+
+# Secret in the release namespace with the PostgreSQL URL in key "url".
+databaseSecret: borderline-database
+
+# Secrets with tls.crt, tls.key and ca.crt, made by deploy/make-certs.sh. The proxy's is in
+# the test namespace.
+tlsSecrets:
+  collector: borderline-collector-tls
+  proxy: borderline-proxy-tls
+  ebpf: borderline-ebpf-tls
+
+proxy:
+  # ConfigMap in the test namespace whose key ca.crt holds extra CAs for the vendors' side,
+  # for fake vendors with their own CA.
+  upstreamCAConfigMap: ""
+
+ebpf:
+  # Extra ranges inside the cluster. Only needed if the nodes don't list their pod ranges.
+  clusterCIDRs: []
+  # Namespaces with fake vendors. Traffic to them counts as leaving the cluster.
+  externalNamespaces: []
