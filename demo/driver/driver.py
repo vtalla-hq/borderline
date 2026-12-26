@@ -3,8 +3,8 @@
     python driver.py --web http://localhost:18080 --customers people.json
     python driver.py --web http://localhost:18080 --count 3 --run-batch
 
-people.json is a list of records with the FIELDS below. Without it the driver
-makes up people: insurance numbers fail the checksum, phones are 555-01xx and
+people.json is a list of records with the FIELDS below, or a borderline.people/v1
+file. BORDERLINE_PEOPLE_FILE works too. Without either the driver makes up people: insurance numbers fail the checksum, phones are 555-01xx and
 email uses example.com.
 """
 
@@ -40,17 +40,41 @@ def fake_customer(rng):
     tag = "".join(rng.choices("bcdfghjkmnpqrstvwxz", k=8))
     first, last = "ABCEGHJKLMNPRSTVXY", "ABCEGHJKLMNPRSTVWXYZ"
     d = lambda: str(rng.randrange(10))
+    address = f"{rng.randrange(1000, 9999)} rue {tag[::-1].capitalize()}, Gatineau QC"
     return {
         "name": f"Émilie {tag.capitalize()}",
         "email": f"emilie.{tag}@example.com",
         "phone": f"+1 {rng.randrange(200, 1000)}-555-01{rng.randrange(100):02d}",
         "postal_code": f"{rng.choice(first)}{d()}{rng.choice(last)} {d()}{rng.choice(last)}{d()}",
         "sin": fake_sin(rng),
-        "address": f"{rng.randrange(1000, 9999)} rue {tag[::-1].capitalize()}, Gatineau QC",
+        "address": address,
         "date_of_birth": f"{rng.randrange(1940, 2005)}-{rng.randrange(1, 13):02d}-{rng.randrange(1, 29):02d}",
         "account_number": "".join(rng.choices("0123456789", k=12)),
-        "note": f"Prefers calls after 5 pm, dog is named {tag[2:].capitalize()}",
+        "note": note_for(address),
     }
+
+
+def note_for(address):
+    return f"Prefers calls after 5 pm. Send new cards to {address}."
+
+
+def load_people(path):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    if isinstance(data, list):
+        return data
+    if data.get("schema") != "borderline.people/v1":
+        raise SystemExit(f"{path}: expected a list or a borderline.people/v1 file")
+    same = ("email", "phone", "postal_code", "sin", "date_of_birth", "account_number")
+    return [
+        {
+            **{f: p[f] for f in same},
+            "name": f"{p['given_name']} {p['family_name']}",
+            "address": p["street_address"],
+            "note": note_for(p["street_address"]),
+        }
+        for p in data["people"]
+    ]
 
 
 class Bank:
@@ -101,7 +125,7 @@ class Bank:
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--web", default=os.environ.get("WEB_URL", "http://localhost:18080"))
-    p.add_argument("--customers", default=os.environ.get("CUSTOMERS_FILE"), help="JSON list of records")
+    p.add_argument("--customers", default=os.environ.get("BORDERLINE_PEOPLE_FILE"), help="people file")
     p.add_argument("--count", type=int, default=int(os.environ.get("CUSTOMER_COUNT", "3")), help="people to make up")
     p.add_argument("--think", type=float, default=0.3, help="longest pause between clicks, seconds")
     p.add_argument("--run-batch", action="store_true", default=os.environ.get("RUN_BATCH") == "true",
@@ -109,8 +133,7 @@ def main():
     args = p.parse_args()
 
     if args.customers:
-        with open(args.customers, encoding="utf-8") as f:
-            people = json.load(f)
+        people = load_people(args.customers)
     else:
         people = [fake_customer(random.SystemRandom()) for _ in range(args.count)]
     bank = Bank(args.web)
