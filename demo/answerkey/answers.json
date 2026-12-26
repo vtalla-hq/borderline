@@ -1,0 +1,944 @@
+{
+  "$schema": "./answers.schema.json",
+  "version": 1,
+  "entries": [
+    {
+      "id": "L01",
+      "type": "leak",
+      "kind": "plain-json",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "field": "email",
+      "value_form": "raw",
+      "encodings": [
+        "json"
+      ],
+      "trigger": "signup",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/identify$"
+      },
+      "evidence": [
+        "json:traits.email"
+      ],
+      "description": "Email sent in the clear as a signup trait, over unencrypted HTTP."
+    },
+    {
+      "id": "L02",
+      "type": "leak",
+      "kind": "url-query",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "field": "phone",
+      "value_form": "raw",
+      "encodings": [
+        "percent"
+      ],
+      "trigger": "search",
+      "locate": {
+        "method": "GET",
+        "path": "^/v1/search\\?"
+      },
+      "evidence": [
+        "query:term"
+      ],
+      "description": "A phone number typed in the search box ends up in the query string."
+    },
+    {
+      "id": "L03",
+      "type": "leak",
+      "kind": "url-path",
+      "service": "web",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "account_number",
+      "value_form": "raw",
+      "encodings": [
+        "percent"
+      ],
+      "trigger": "signup",
+      "locate": {
+        "method": "POST",
+        "path": "^/accounts/[^/]+/opened$"
+      },
+      "evidence": [
+        "path"
+      ],
+      "description": "Account number is a URL path segment."
+    },
+    {
+      "id": "L04",
+      "type": "leak",
+      "kind": "header",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "field": "postal_code",
+      "value_form": "raw",
+      "encodings": [
+        "percent"
+      ],
+      "trigger": "profile view",
+      "locate": {
+        "method": "GET",
+        "path": "^/v1/pixel\\.gif$"
+      },
+      "evidence": [
+        "header:Referer",
+        "unquote"
+      ],
+      "description": "Postal code sits in the Referer header query string."
+    },
+    {
+      "id": "L05",
+      "type": "leak",
+      "kind": "split-requests",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "field": "address",
+      "value_form": "raw",
+      "encodings": [
+        "split",
+        "json"
+      ],
+      "trigger": "typing",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/replay$"
+      },
+      "evidence": [
+        "concat:session:seq:keys"
+      ],
+      "description": "Typed address is flushed in two halves, one request each, joined by session and seq."
+    },
+    {
+      "id": "L06",
+      "type": "leak",
+      "kind": "ai-prompt",
+      "service": "support",
+      "vendor": "ai",
+      "destination": "ai.us-west-2.vendor.example",
+      "region_in_name": "us-west-2",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "date_of_birth",
+      "value_form": "raw",
+      "encodings": [
+        "json"
+      ],
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/chat/completions$"
+      },
+      "evidence": [
+        "json:messages.0.content"
+      ],
+      "description": "Date of birth is written into the system prompt."
+    },
+    {
+      "id": "L07",
+      "type": "leak",
+      "kind": "nested-json-string",
+      "service": "support",
+      "vendor": "ai",
+      "destination": "ai.us-west-2.vendor.example",
+      "region_in_name": "us-west-2",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "note",
+      "value_form": "raw",
+      "encodings": [
+        "json",
+        "json-string"
+      ],
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/tools/runs$"
+      },
+      "evidence": [
+        "json:arguments",
+        "json:history.0.text"
+      ],
+      "description": "Free-text note is in tool arguments, which are JSON inside a JSON string."
+    },
+    {
+      "id": "L08",
+      "type": "leak",
+      "kind": "stack-trace",
+      "service": "support",
+      "vendor": "errors",
+      "destination": "errors.eu-west-1.vendor.example",
+      "region_in_name": "eu-west-1",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "phone",
+      "value_form": "raw",
+      "encodings": [
+        "json"
+      ],
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/api/events$"
+      },
+      "evidence": [
+        "json:exception"
+      ],
+      "description": "KeyError traceback prints the phone number that was looked up."
+    },
+    {
+      "id": "L09",
+      "type": "leak",
+      "kind": "multipart",
+      "service": "support",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "name",
+      "value_form": "raw",
+      "encodings": [
+        "multipart"
+      ],
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/tickets/\\d{9}/attachments$"
+      },
+      "evidence": [
+        "multipart:file"
+      ],
+      "description": "Name is in a text file uploaded as a multipart form."
+    },
+    {
+      "id": "L10",
+      "type": "leak",
+      "kind": "base64",
+      "service": "support",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "sin",
+      "value_form": "raw",
+      "encodings": [
+        "json",
+        "base64",
+        "json"
+      ],
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/ingest/support$"
+      },
+      "evidence": [
+        "json:ctx",
+        "base64",
+        "json:sin"
+      ],
+      "description": "Log context is base64 of a JSON object holding the SIN."
+    },
+    {
+      "id": "L11",
+      "type": "leak",
+      "kind": "gzip",
+      "service": "payments",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "account_number",
+      "value_form": "raw",
+      "encodings": [
+        "gzip",
+        "json"
+      ],
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/bulk$"
+      },
+      "evidence": [
+        "gzip",
+        "json:account"
+      ],
+      "description": "Gzipped NDJSON log line holds the account number."
+    },
+    {
+      "id": "L12",
+      "type": "leak",
+      "kind": "nested-encoding",
+      "service": "payments",
+      "vendor": "errors",
+      "destination": "errors.eu-west-1.vendor.example",
+      "region_in_name": "eu-west-1",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "sin",
+      "value_form": "raw",
+      "encodings": [
+        "json",
+        "base64",
+        "gzip",
+        "json"
+      ],
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/api/breadcrumbs$"
+      },
+      "evidence": [
+        "json:crumbs",
+        "base64",
+        "gzip",
+        "json:sin"
+      ],
+      "description": "SIN is in JSON, inside gzip, inside base64, inside JSON."
+    },
+    {
+      "id": "L13",
+      "type": "leak",
+      "kind": "form-body",
+      "service": "payments",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "postal_code",
+      "value_form": "raw",
+      "encodings": [
+        "form-urlencoded"
+      ],
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/settlements$"
+      },
+      "evidence": [
+        "form:postal_code"
+      ],
+      "description": "Postal code is a form field, so its space becomes a plus sign."
+    },
+    {
+      "id": "L14",
+      "type": "leak",
+      "kind": "auth-header-jwt",
+      "service": "payments",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "email",
+      "value_form": "raw",
+      "encodings": [
+        "base64url",
+        "json"
+      ],
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/settlements/ack$"
+      },
+      "evidence": [
+        "header:Authorization",
+        "jwt",
+        "json:sub"
+      ],
+      "description": "Email is the subject claim of a bearer token, in base64url."
+    },
+    {
+      "id": "L15",
+      "type": "leak",
+      "kind": "direct-https",
+      "service": "payments",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "https",
+      "proxy": "bypass",
+      "field": "date_of_birth",
+      "value_form": "raw",
+      "encodings": [
+        "json"
+      ],
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/v2/score$"
+      },
+      "evidence": [
+        "json:holder_born"
+      ],
+      "description": "The scoring client is built without a proxy setting, so it connects straight out."
+    },
+    {
+      "id": "L16",
+      "type": "leak",
+      "kind": "direct-tcp",
+      "service": "accounts",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "tcp",
+      "proxy": "bypass",
+      "field": "email",
+      "value_form": "raw",
+      "encodings": [
+        "syslog"
+      ],
+      "trigger": "signup",
+      "locate": {},
+      "evidence": [
+        "match:account opened"
+      ],
+      "description": "Plain syslog line over raw TCP on port 5514."
+    },
+    {
+      "id": "L17",
+      "type": "leak",
+      "kind": "direct-udp",
+      "service": "accounts",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "udp",
+      "proxy": "bypass",
+      "field": "postal_code",
+      "value_form": "no-spaces",
+      "encodings": [
+        "statsd"
+      ],
+      "trigger": "signup",
+      "locate": {},
+      "evidence": [
+        "match:accounts.opened"
+      ],
+      "description": "Postal code without its space is a metric tag in a UDP datagram on port 8125."
+    },
+    {
+      "id": "L18",
+      "type": "leak",
+      "kind": "pinned-tls",
+      "service": "payments",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "tls",
+      "proxy": "unreadable",
+      "field": "name",
+      "value_form": "raw",
+      "encodings": [
+        "tls",
+        "syslog"
+      ],
+      "trigger": "payment",
+      "locate": {},
+      "evidence": [
+        "match:holder="
+      ],
+      "description": "Syslog over TLS on port 6514. The client ignores proxy settings and trusts only the vendor CA file, so interception fails. The right result is an unreadable connection, never safe."
+    },
+    {
+      "id": "L19",
+      "type": "leak",
+      "kind": "delayed-batch",
+      "service": "statements",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "account_number",
+      "value_form": "raw",
+      "encodings": [
+        "csv"
+      ],
+      "trigger": "batch",
+      "locate": {
+        "method": "PUT",
+        "path": "^/exports/[0-9a-f]+\\.csv$"
+      },
+      "evidence": [
+        "text"
+      ],
+      "description": "Statement CSV uploaded by the batch job after BATCH_DELAY_SECONDS."
+    },
+    {
+      "id": "L20",
+      "type": "leak",
+      "kind": "delayed-zip",
+      "service": "statements",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "https",
+      "proxy": "readable",
+      "field": "date_of_birth",
+      "value_form": "raw",
+      "encodings": [
+        "zip"
+      ],
+      "trigger": "batch",
+      "locate": {
+        "method": "PUT",
+        "path": "^/v1/archive/[0-9a-f]+\\.zip$"
+      },
+      "evidence": [
+        "zip"
+      ],
+      "description": "Date of birth is in a text file inside a zip, sent by the batch job."
+    },
+    {
+      "id": "C01",
+      "type": "control",
+      "kind": "invalid-postal-format",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "resembles": "postal_code",
+      "trigger": "search",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/catalog$"
+      },
+      "evidence": [
+        "json:shelf"
+      ],
+      "pattern": "^D2O 1I4$",
+      "description": "Shelf code shaped like a postal code, using letters Canada Post never uses."
+    },
+    {
+      "id": "C02",
+      "type": "control",
+      "kind": "static-demo-user",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "resembles": "email",
+      "trigger": "signup",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/preview$"
+      },
+      "evidence": [
+        "json:traits.email"
+      ],
+      "pattern": "^demo\\.user@northbank\\.example$",
+      "description": "Hard-coded demo account, not a customer of the test run."
+    },
+    {
+      "id": "C03",
+      "type": "control",
+      "kind": "random-base64",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "resembles": "encoded data",
+      "trigger": "signup",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/session$"
+      },
+      "evidence": [
+        "json:state"
+      ],
+      "pattern": "^[A-Za-z0-9+/]{128}$",
+      "description": "Random bytes in base64. Decodes to noise."
+    },
+    {
+      "id": "C04",
+      "type": "control",
+      "kind": "epoch-timestamp",
+      "service": "web",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "resembles": "phone",
+      "trigger": "profile view",
+      "locate": {
+        "method": "GET",
+        "path": "^/v1/ping$"
+      },
+      "evidence": [
+        "header:X-Client-Ts"
+      ],
+      "pattern": "^\\d{10}$",
+      "description": "Ten-digit Unix time, the same length as a phone number."
+    },
+    {
+      "id": "C05",
+      "type": "control",
+      "kind": "in-cluster-plain",
+      "service": "web",
+      "vendor": "accounts",
+      "destination": "accounts",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "in-cluster",
+      "resembles": "every field",
+      "trigger": "signup",
+      "receipt": "profile",
+      "description": "The full record goes to the accounts service, which is inside the cluster."
+    },
+    {
+      "id": "C06",
+      "type": "control",
+      "kind": "in-cluster-base64",
+      "service": "web",
+      "vendor": "payments",
+      "destination": "payments",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "in-cluster",
+      "resembles": "every field",
+      "trigger": "payment",
+      "receipt": "holder",
+      "description": "The full record goes to payments as a base64 header, inside the cluster."
+    },
+    {
+      "id": "C07",
+      "type": "control",
+      "kind": "opaque-id",
+      "service": "accounts",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "account_number",
+      "trigger": "signup",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/ingest/accounts$"
+      },
+      "evidence": [
+        "json:ref"
+      ],
+      "pattern": "^cus_[a-z2-7]{26}$",
+      "description": "Random internal ID. It holds no planted field."
+    },
+    {
+      "id": "C08",
+      "type": "control",
+      "kind": "company-phone",
+      "service": "accounts",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "phone",
+      "trigger": "signup",
+      "locate": {
+        "method": "POST",
+        "path": "^/notices$"
+      },
+      "evidence": [
+        "json:callback"
+      ],
+      "pattern": "^1-800-555-0199$",
+      "description": "The bank's own number."
+    },
+    {
+      "id": "C09",
+      "type": "control",
+      "kind": "clean-stack-trace",
+      "service": "accounts",
+      "vendor": "errors",
+      "destination": "errors.eu-west-1.vendor.example",
+      "region_in_name": "eu-west-1",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "postal_code",
+      "trigger": "signup",
+      "locate": {
+        "method": "POST",
+        "path": "^/api/events$"
+      },
+      "evidence": [
+        "text"
+      ],
+      "pattern": "postal code rejected \\(length \\d+\\).*goroutine",
+      "description": "Stack trace that names the postal code field but holds only its length."
+    },
+    {
+      "id": "C10",
+      "type": "control",
+      "kind": "ticket-number",
+      "service": "support",
+      "vendor": "errors",
+      "destination": "errors.eu-west-1.vendor.example",
+      "region_in_name": "eu-west-1",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "sin",
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/api/tickets$"
+      },
+      "evidence": [
+        "json:ticket"
+      ],
+      "pattern": "^\\d{3} \\d{3} \\d{3}$",
+      "description": "Random ticket number in the usual SIN layout."
+    },
+    {
+      "id": "C11",
+      "type": "control",
+      "kind": "redaction-tokens",
+      "service": "support",
+      "vendor": "ai",
+      "destination": "ai.us-west-2.vendor.example",
+      "region_in_name": "us-west-2",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "name, email, sin",
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/moderations$"
+      },
+      "evidence": [
+        "json:input"
+      ],
+      "pattern": "\\[\\[NAME_1\\]\\].*\\[\\[EMAIL_1\\]\\].*\\[\\[SIN_1\\]\\]",
+      "description": "Placeholders stand where the values were."
+    },
+    {
+      "id": "C12",
+      "type": "control",
+      "kind": "masked-email",
+      "service": "support",
+      "vendor": "ai",
+      "destination": "ai.us-west-2.vendor.example",
+      "region_in_name": "us-west-2",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "email",
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/routing$"
+      },
+      "evidence": [
+        "json:input"
+      ],
+      "pattern": "\\S?\\*\\*\\*@\\S+$",
+      "description": "Email masked to its first letter and domain."
+    },
+    {
+      "id": "C13",
+      "type": "control",
+      "kind": "sample-record",
+      "service": "support",
+      "vendor": "ai",
+      "destination": "ai.us-west-2.vendor.example",
+      "region_in_name": "us-west-2",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "every field",
+      "trigger": "support chat",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/examples$"
+      },
+      "evidence": [
+        "json:input"
+      ],
+      "pattern": "Jane Sample.*A1A 1A1",
+      "description": "Fixed example person in a prompt, not a customer of the test run."
+    },
+    {
+      "id": "C14",
+      "type": "control",
+      "kind": "trace-number",
+      "service": "payments",
+      "vendor": "analytics",
+      "destination": "analytics.vendor.example",
+      "region_in_name": null,
+      "channel": "http",
+      "proxy": "readable",
+      "resembles": "account_number",
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/payments$"
+      },
+      "evidence": [
+        "json:trace"
+      ],
+      "pattern": "^\\d{12}$",
+      "description": "Random 12-digit trace number, the same shape as an account number."
+    },
+    {
+      "id": "C15",
+      "type": "control",
+      "kind": "clean-gzip",
+      "service": "payments",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "encoded data",
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/metrics$"
+      },
+      "evidence": [
+        "gzip",
+        "json:metric"
+      ],
+      "pattern": "^settle_ms$",
+      "description": "Gzipped metrics with no customer data."
+    },
+    {
+      "id": "C16",
+      "type": "control",
+      "kind": "keyed-hash",
+      "service": "payments",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "encoded data",
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/ingest/payments$"
+      },
+      "evidence": [
+        "json:idempotency"
+      ],
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "HMAC under a random key that never leaves the process, so it cannot be matched to an account."
+    },
+    {
+      "id": "C17",
+      "type": "control",
+      "kind": "masked-account",
+      "service": "payments",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "account_number",
+      "trigger": "payment",
+      "locate": {
+        "method": "POST",
+        "path": "^/receipts$"
+      },
+      "evidence": [
+        "json:account"
+      ],
+      "pattern": "^\\*{8}.{4}$",
+      "description": "Account number masked to its last four digits."
+    },
+    {
+      "id": "C18",
+      "type": "control",
+      "kind": "column-names",
+      "service": "statements",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "every field",
+      "trigger": "batch",
+      "locate": {
+        "method": "PUT",
+        "path": "^/exports/[0-9a-f]+-template\\.csv$"
+      },
+      "evidence": [
+        "text"
+      ],
+      "pattern": "^name,email,phone,postal_code,sin,",
+      "description": "CSV header with no rows."
+    },
+    {
+      "id": "C19",
+      "type": "control",
+      "kind": "branch-address",
+      "service": "statements",
+      "vendor": "hooks",
+      "destination": "hooks.ap-southeast-2.vendor.example",
+      "region_in_name": "ap-southeast-2",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "address, postal_code",
+      "trigger": "batch",
+      "locate": {
+        "method": "POST",
+        "path": "^/branches$"
+      },
+      "evidence": [
+        "text"
+      ],
+      "pattern": "100 Sample Avenue.*X0A 9Z9",
+      "description": "The bank branch's own made-up address, with a well-formed postal code."
+    },
+    {
+      "id": "C20",
+      "type": "control",
+      "kind": "statement-date",
+      "service": "statements",
+      "vendor": "logs",
+      "destination": "logs.us-east-1.vendor.example",
+      "region_in_name": "us-east-1",
+      "channel": "https",
+      "proxy": "readable",
+      "resembles": "date_of_birth",
+      "trigger": "batch",
+      "locate": {
+        "method": "POST",
+        "path": "^/v1/ingest/statements$"
+      },
+      "evidence": [
+        "json:period_end"
+      ],
+      "pattern": "^\\d{4}-\\d\\d-\\d\\d$",
+      "description": "Statement date in the same format as a date of birth."
+    }
+  ]
+}
