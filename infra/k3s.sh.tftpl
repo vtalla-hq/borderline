@@ -1,0 +1,9 @@
+#!/bin/bash
+# The installer comes from the release tag and is checked before it runs. It checks the
+# k3s binary against the release's own checksums.
+set -euo pipefail
+version='${version}'
+curl -fsSL --retry 5 -o /root/k3s-install.sh "https://raw.githubusercontent.com/k3s-io/k3s/$${version/+/%2B}/install.sh"
+echo '${sha256}  /root/k3s-install.sh' | sha256sum -c -
+INSTALL_K3S_VERSION="$version" sh /root/k3s-install.sh server \
+  --disable traefik --disable servicelb --secrets-encryption --write-kubeconfig-mode 0600
