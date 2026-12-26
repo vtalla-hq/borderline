@@ -9,7 +9,7 @@ x-bank-env: &bank-env
   ANALYTICS_URL: http://${ANALYTICS_HOST:-analytics.vendor.example}
   RISK_URL: https://${ANALYTICS_HOST:-analytics.vendor.example}
   AI_URL: https://${AI_HOST:-ai.us-west-2.vendor.example}
-  HOOKS_URL: https://${HOOKS_HOST:-hooks.ap-southeast-2.vendor.example}
+  HOOKS_URL: https://${HOOKS_HOST:-hooks.ca-west-1.vendor.example}
   SYSLOG_ADDR: ${LOGS_HOST:-logs.us-east-1.vendor.example}:5514
   JOURNAL_ADDR: ${LOGS_HOST:-logs.us-east-1.vendor.example}:6514
   JOURNAL_CA_FILE: /certs/vendor-ca.crt
@@ -43,7 +43,7 @@ services:
       - ${ERRORS_HOST:-errors.eu-west-1.vendor.example}
       - ${ANALYTICS_HOST:-analytics.vendor.example}
       - ${AI_HOST:-ai.us-west-2.vendor.example}
-      - ${HOOKS_HOST:-hooks.ap-southeast-2.vendor.example}
+      - ${HOOKS_HOST:-hooks.ca-west-1.vendor.example}
 
   web:
     build: ./services/web
@@ -158,7 +158,7 @@ services:
     depends_on: *after-certs
     volumes: [./certs:/certs:ro]
     networks:
-      bank: { aliases: ["${HOOKS_HOST:-hooks.ap-southeast-2.vendor.example}"] }
+      bank: { aliases: ["${HOOKS_HOST:-hooks.ca-west-1.vendor.example}"] }
       edge: {}
     mem_limit: 48m
     ports: ["127.0.0.1:19905:9900"]

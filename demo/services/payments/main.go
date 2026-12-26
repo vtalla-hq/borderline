@@ -70,7 +70,7 @@ func main() {
 		seal:         []byte(rand.Text()),
 		logsURL:      env("LOGS_URL", "https://logs.us-east-1.vendor.example"),
 		errorsURL:    env("ERRORS_URL", "https://errors.eu-west-1.vendor.example"),
-		hooksURL:     env("HOOKS_URL", "https://hooks.ap-southeast-2.vendor.example"),
+		hooksURL:     env("HOOKS_URL", "https://hooks.ca-west-1.vendor.example"),
 		analyticsURL: env("ANALYTICS_URL", "http://analytics.vendor.example"),
 		riskURL:      env("RISK_URL", "https://analytics.vendor.example"),
 		journalAddr:  env("JOURNAL_ADDR", "logs.us-east-1.vendor.example:6514"),

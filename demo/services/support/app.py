@@ -14,7 +14,7 @@ AGENT = "northbank-support/1.0"
 AI = os.environ.get("AI_URL") or "https://ai.us-west-2.vendor.example"
 LOGS = os.environ.get("LOGS_URL") or "https://logs.us-east-1.vendor.example"
 ERRORS = os.environ.get("ERRORS_URL") or "https://errors.eu-west-1.vendor.example"
-HOOKS = os.environ.get("HOOKS_URL") or "https://hooks.ap-southeast-2.vendor.example"
+HOOKS = os.environ.get("HOOKS_URL") or "https://hooks.ca-west-1.vendor.example"
 
 # Numbers with a dedicated callback queue.
 CALLBACK_QUEUES = {"1-800-555-0100": "press"}

@@ -9,7 +9,7 @@ const PAYMENTS = env("PAYMENTS_URL", "http://payments:8080");
 const SUPPORT = env("SUPPORT_URL", "http://support:8080");
 const STATEMENTS = env("STATEMENTS_URL", "http://statements:8080");
 const ANALYTICS = env("ANALYTICS_URL", "http://analytics.vendor.example");
-const HOOKS = env("HOOKS_URL", "https://hooks.ap-southeast-2.vendor.example");
+const HOOKS = env("HOOKS_URL", "https://hooks.ca-west-1.vendor.example");
 const AGENT = "northbank-web/1.0";
 const MAX_BODY = 1 << 20;
 

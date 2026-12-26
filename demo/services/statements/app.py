@@ -19,7 +19,7 @@ from urllib.parse import quote, urlsplit
 AGENT = "northbank-statements/1.0"
 ACCOUNTS = os.environ.get("ACCOUNTS_URL") or "http://accounts:8080"
 LOGS = os.environ.get("LOGS_URL") or "https://logs.us-east-1.vendor.example"
-HOOKS = os.environ.get("HOOKS_URL") or "https://hooks.ap-southeast-2.vendor.example"
+HOOKS = os.environ.get("HOOKS_URL") or "https://hooks.ca-west-1.vendor.example"
 DELAY = float(os.environ.get("BATCH_DELAY_SECONDS") or 3600)
 
 pending = {}  # customer id -> time it becomes due

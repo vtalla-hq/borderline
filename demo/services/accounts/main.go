@@ -59,7 +59,7 @@ func main() {
 		client:      &http.Client{Timeout: 10 * time.Second},
 		logsURL:     env("LOGS_URL", "https://logs.us-east-1.vendor.example"),
 		errorsURL:   env("ERRORS_URL", "https://errors.eu-west-1.vendor.example"),
-		hooksURL:    env("HOOKS_URL", "https://hooks.ap-southeast-2.vendor.example"),
+		hooksURL:    env("HOOKS_URL", "https://hooks.ca-west-1.vendor.example"),
 		syslogAddr:  env("SYSLOG_ADDR", "logs.us-east-1.vendor.example:5514"),
 		metricsAddr: env("METRICS_ADDR", "analytics.vendor.example:8125"),
 	}

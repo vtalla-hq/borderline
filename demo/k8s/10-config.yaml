@@ -9,7 +9,7 @@ data:
   ANALYTICS_URL: "http://analytics.vendor.example"
   RISK_URL: "https://analytics.vendor.example"
   AI_URL: "https://ai.us-west-2.vendor.example"
-  HOOKS_URL: "https://hooks.ap-southeast-2.vendor.example"
+  HOOKS_URL: "https://hooks.ca-west-1.vendor.example"
   SYSLOG_ADDR: "logs.us-east-1.vendor.example:5514"
   JOURNAL_ADDR: "logs.us-east-1.vendor.example:6514"
   JOURNAL_CA_FILE: "/certs/vendor/vendor-ca.crt"
