@@ -1,0 +1,8 @@
+{
+  "name": "northbank-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.21" },
+  "scripts": { "start": "node --use-env-proxy server.js" }
+}
