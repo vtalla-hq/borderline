@@ -1,0 +1,434 @@
+{
+  "schema": "borderline.report/v1",
+  "generated_at": "2026-01-02T15:04:55Z",
+  "notice": "This is a technical test of synthetic data on a test system, not legal advice. A location describes where a network address appears to be, not where a vendor stores data. Hashed, encrypted or paraphrased data can leave without being detected.",
+  "run": {
+    "id": "r042-9f3ac1d2",
+    "namespace": "bank-test",
+    "matcher": "decoder",
+    "status": "finished",
+    "started_at": "2026-01-02T15:04:00Z",
+    "finished_at": "2026-01-02T15:04:50Z"
+  },
+  "verdict": "leaks_found",
+  "incomplete_reasons": [
+    "2 item(s) of outgoing traffic could not be read."
+  ],
+  "coverage": {
+    "captures": 5,
+    "body_bytes": 2048,
+    "connections": 6,
+    "direct_connections": 1,
+    "dropped_events": 0,
+    "proxy_sensors": 1,
+    "ebpf_sensors": 1
+  },
+  "leaks": [
+    {
+      "fingerprint": "5ba2ff9410f31ceb",
+      "new": true,
+      "field": "email",
+      "workload": "nightly-batch",
+      "destination": {
+        "host": "logs.vendor.example",
+        "ip": "198.51.100.20",
+        "port": 443,
+        "vendor": "Example Logs",
+        "location": {
+          "country": "CA",
+          "region": "Ontario",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "likely"
+          },
+          "left_canada": {
+            "answer": "no",
+            "grade": "likely"
+          },
+          "evidence": [
+            {
+              "method": "ip_database",
+              "detail": "The location database places 198.51.100.20 in Ontario, Canada."
+            }
+          ]
+        }
+      },
+      "people": [
+        "p01"
+      ],
+      "count": 1,
+      "first_seen": "2026-01-02T15:04:30Z",
+      "finding_ids": [
+        "00000000-0000-4000-8000-0000000000f3"
+      ]
+    },
+    {
+      "fingerprint": "9cec9a152c30abfa",
+      "new": true,
+      "field": "phone",
+      "workload": "nightly-batch",
+      "destination": {
+        "host": "logs.vendor.example",
+        "ip": "198.51.100.20",
+        "port": 443,
+        "vendor": "Example Logs",
+        "location": {
+          "country": "CA",
+          "region": "Ontario",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "likely"
+          },
+          "left_canada": {
+            "answer": "no",
+            "grade": "likely"
+          },
+          "evidence": [
+            {
+              "method": "ip_database",
+              "detail": "The location database places 198.51.100.20 in Ontario, Canada."
+            }
+          ]
+        }
+      },
+      "people": [
+        "p02"
+      ],
+      "count": 1,
+      "first_seen": "2026-01-02T15:04:31Z",
+      "finding_ids": [
+        "00000000-0000-4000-8000-0000000000f4"
+      ]
+    },
+    {
+      "fingerprint": "80dedb772ae1a4af",
+      "new": false,
+      "field": "postal_code",
+      "workload": "support-bot",
+      "destination": {
+        "host": "ai.vendor.example",
+        "ip": "192.0.2.10",
+        "port": 443,
+        "vendor": "Example AI",
+        "location": {
+          "country": "US",
+          "region": "us-east-1",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "left_canada": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "evidence": [
+            {
+              "method": "vendor_hostname",
+              "detail": "The vendor's address names region us-east-1."
+            }
+          ]
+        }
+      },
+      "people": [
+        "p01",
+        "p02"
+      ],
+      "count": 2,
+      "first_seen": "2026-01-02T15:04:10Z",
+      "finding_ids": [
+        "00000000-0000-4000-8000-0000000000f1",
+        "00000000-0000-4000-8000-0000000000f2"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000f1",
+      "fingerprint": "80dedb772ae1a4af",
+      "field": "postal_code",
+      "marker": {
+        "run_id": "r042-9f3ac1d2",
+        "person_id": "p01",
+        "value": "H3H 1H6"
+      },
+      "source": {
+        "namespace": "bank-test",
+        "workload": "support-bot",
+        "pod": "support-bot-7d9c5b8f6-x2k4q",
+        "ip": "10.0.0.11"
+      },
+      "destination": {
+        "host": "ai.vendor.example",
+        "ip": "192.0.2.10",
+        "port": 443,
+        "vendor": "Example AI",
+        "location": {
+          "country": "US",
+          "region": "us-east-1",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "left_canada": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "evidence": [
+            {
+              "method": "vendor_hostname",
+              "detail": "The vendor's address names region us-east-1."
+            }
+          ]
+        }
+      },
+      "evidence": {
+        "capture_id": "00000000-0000-4000-8000-0000000000c1",
+        "method": "POST",
+        "path": "/v1/chat",
+        "part": "body",
+        "header": "",
+        "steps": [],
+        "offset": 41,
+        "excerpt": "e branch near H3H 1H6 is closed",
+        "joined_with": []
+      },
+      "found_at": "2026-01-02T15:04:10Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000f2",
+      "fingerprint": "80dedb772ae1a4af",
+      "field": "postal_code",
+      "marker": {
+        "run_id": "r042-9f3ac1d2",
+        "person_id": "p02",
+        "value": "G3Y 7N6"
+      },
+      "source": {
+        "namespace": "bank-test",
+        "workload": "support-bot",
+        "pod": "support-bot-7d9c5b8f6-x2k4q",
+        "ip": "10.0.0.11"
+      },
+      "destination": {
+        "host": "ai.vendor.example",
+        "ip": "192.0.2.10",
+        "port": 443,
+        "vendor": "Example AI",
+        "location": {
+          "country": "US",
+          "region": "us-east-1",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "left_canada": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "evidence": [
+            {
+              "method": "vendor_hostname",
+              "detail": "The vendor's address names region us-east-1."
+            }
+          ]
+        }
+      },
+      "evidence": {
+        "capture_id": "00000000-0000-4000-8000-0000000000c2",
+        "method": "POST",
+        "path": "/v1/chat",
+        "part": "body",
+        "header": "",
+        "steps": [],
+        "offset": 41,
+        "excerpt": "e branch near G3Y 7N6 is closed",
+        "joined_with": []
+      },
+      "found_at": "2026-01-02T15:04:12Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000f3",
+      "fingerprint": "5ba2ff9410f31ceb",
+      "field": "email",
+      "marker": {
+        "run_id": "r042-9f3ac1d2",
+        "person_id": "p01",
+        "value": "fake.jjjg25@example.org"
+      },
+      "source": {
+        "namespace": "bank-test",
+        "workload": "nightly-batch",
+        "pod": "nightly-batch-7d9c5b8f6-x2k4q",
+        "ip": "10.0.0.12"
+      },
+      "destination": {
+        "host": "logs.vendor.example",
+        "ip": "198.51.100.20",
+        "port": 443,
+        "vendor": "Example Logs",
+        "location": {
+          "country": "CA",
+          "region": "Ontario",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "likely"
+          },
+          "left_canada": {
+            "answer": "no",
+            "grade": "likely"
+          },
+          "evidence": [
+            {
+              "method": "ip_database",
+              "detail": "The location database places 198.51.100.20 in Ontario, Canada."
+            }
+          ]
+        }
+      },
+      "evidence": {
+        "capture_id": "00000000-0000-4000-8000-0000000000c3",
+        "method": "POST",
+        "path": "/ingest",
+        "part": "body",
+        "header": "",
+        "steps": [
+          "json",
+          "base64",
+          "gzip"
+        ],
+        "offset": 9,
+        "excerpt": "{\"user\":\"fake.jjjg25@example.org\"}",
+        "joined_with": []
+      },
+      "found_at": "2026-01-02T15:04:30Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000f4",
+      "fingerprint": "9cec9a152c30abfa",
+      "field": "phone",
+      "marker": {
+        "run_id": "r042-9f3ac1d2",
+        "person_id": "p02",
+        "value": "+1-873-555-0149"
+      },
+      "source": {
+        "namespace": "bank-test",
+        "workload": "nightly-batch",
+        "pod": "nightly-batch-7d9c5b8f6-x2k4q",
+        "ip": "10.0.0.12"
+      },
+      "destination": {
+        "host": "logs.vendor.example",
+        "ip": "198.51.100.20",
+        "port": 443,
+        "vendor": "Example Logs",
+        "location": {
+          "country": "CA",
+          "region": "Ontario",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "likely"
+          },
+          "left_canada": {
+            "answer": "no",
+            "grade": "likely"
+          },
+          "evidence": [
+            {
+              "method": "ip_database",
+              "detail": "The location database places 198.51.100.20 in Ontario, Canada."
+            }
+          ]
+        }
+      },
+      "evidence": {
+        "capture_id": "00000000-0000-4000-8000-0000000000c4",
+        "method": "GET",
+        "path": "/ping",
+        "part": "header",
+        "header": "X-Caller",
+        "steps": [],
+        "offset": 0,
+        "excerpt": "+1-873-555-0149",
+        "joined_with": []
+      },
+      "found_at": "2026-01-02T15:04:31Z"
+    }
+  ],
+  "unreadable": [
+    {
+      "id": "00000000-0000-4000-8000-0000000000a1",
+      "source": {
+        "namespace": "bank-test",
+        "workload": "nightly-batch",
+        "pod": "nightly-batch-7d9c5b8f6-x2k4q",
+        "ip": "10.0.0.12"
+      },
+      "destination": {
+        "host": "",
+        "ip": "203.0.113.30",
+        "port": 443,
+        "vendor": "",
+        "location": {
+          "country": "",
+          "region": "",
+          "left_quebec": {
+            "answer": "unknown",
+            "grade": "unknown"
+          },
+          "left_canada": {
+            "answer": "unknown",
+            "grade": "unknown"
+          },
+          "evidence": [
+            {
+              "method": "none",
+              "detail": "The address is not in the location database."
+            }
+          ]
+        }
+      },
+      "reason": "bypassed_proxy",
+      "detail": "tcp connection left the cluster without the proxy",
+      "capture_id": "",
+      "seen_at": "2026-01-02T15:04:33Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-0000000000a2",
+      "source": {
+        "namespace": "bank-test",
+        "workload": "support-bot",
+        "pod": "support-bot-7d9c5b8f6-x2k4q",
+        "ip": "10.0.0.11"
+      },
+      "destination": {
+        "host": "ai.vendor.example",
+        "ip": "192.0.2.10",
+        "port": 443,
+        "vendor": "Example AI",
+        "location": {
+          "country": "US",
+          "region": "us-east-1",
+          "left_quebec": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "left_canada": {
+            "answer": "yes",
+            "grade": "confirmed"
+          },
+          "evidence": [
+            {
+              "method": "vendor_hostname",
+              "detail": "The vendor's address names region us-east-1."
+            }
+          ]
+        }
+      },
+      "reason": "truncated",
+      "detail": "sensor buffer full",
+      "capture_id": "00000000-0000-4000-8000-0000000000c5",
+      "seen_at": "2026-01-02T15:04:35Z"
+    }
+  ]
+}
