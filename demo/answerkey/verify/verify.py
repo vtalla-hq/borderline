@@ -178,7 +178,7 @@ def check_entry(e, records, people, visits):
     for person in people:
         for field in FIELDS:
             for value in {person[field], person[field].replace(" ", "")}:
-                if value not in allowed and any(value in item for item in every):
+                if not any(value in a for a in allowed) and any(value in item for item in every):
                     if e["type"] == "leak" and field == e["field"]:
                         continue
                     return f"also carries {field}, which the key does not list"

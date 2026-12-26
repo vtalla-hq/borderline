@@ -5,8 +5,10 @@ services use their real default hostnames and ports and can't reach the internet
 A small forwarding proxy notes which connections came through it.
 """
 
+import base64
 import copy
 import http.client
+import json
 import os
 import shutil
 import socket
@@ -29,7 +31,7 @@ VENDORS = {
     "errors": ("127.0.1.2", "errors.eu-west-1.vendor.example"),
     "analytics": ("127.0.1.3", "analytics.vendor.example"),
     "ai": ("127.0.1.4", "ai.us-west-2.vendor.example"),
-    "hooks": ("127.0.1.5", "hooks.ap-southeast-2.vendor.example"),
+    "hooks": ("127.0.1.5", "hooks.ca-west-1.vendor.example"),
 }
 BANK = ("web", "accounts", "payments", "support", "statements")
 
@@ -186,6 +188,31 @@ class LocalDemo(unittest.TestCase):
             with self.subTest(e["id"]):
                 self.assertIn("also carries email", result[e["id"]] or "")
 
+    def test_journal_refuses_another_ca(self):
+        """The key calls this channel unreadable: a proxy's certificate must not work."""
+        other = self.tmp / "other"
+        other.mkdir()
+        built = Path(os.environ["DEMO_BIN"])
+        subprocess.run([built / "vendors", "gencert", other] + [h for _, h in VENDORS.values()], check=True)
+        # Trust in the wider bundle must not matter, only the journal's own CA file.
+        self.start([built / "payments"], PORT=8099, SSL_CERT_FILE=self.tmp / "vendor-ca.crt",
+                   JOURNAL_CA_FILE=other / "vendor-ca.crt")
+        self.wait_port("127.0.0.1", 8099)
+        verify.clear_records(self.controls)
+        context = base64.b64encode(json.dumps({"id": "x", **self.people[0]}).encode()).decode()
+        conn = http.client.HTTPConnection("127.0.0.1", 8099, timeout=10)
+        conn.request("POST", "/payments", '{"amount_cents": 1}', {"X-Customer-Context": context})
+        self.assertEqual(conn.getresponse().status, 201)
+        conn.close()
+        receipts = lambda records: [r for r in records if r.get("target") == "/receipts"]
+        deadline = time.monotonic() + 10
+        while not receipts(verify.read_records(self.controls)) and time.monotonic() < deadline:
+            time.sleep(0.2)
+        time.sleep(1)  # the journal line comes right after the receipt
+        records = verify.read_records(self.controls)
+        self.assertEqual(len(receipts(records)), 1)
+        self.assertEqual([r for r in records if r["proto"] == "tls"], [])
+
     def test_batch_waits_for_its_delay(self):
         bank = verify.Bank(self.web)
         verify.clear_records(self.controls)
@@ -208,7 +235,8 @@ class KeyFile(unittest.TestCase):
             self.assertEqual(len({e["kind"] for e in entries}), 20)
         leaks = [e for e in key if e["type"] == "leak"]
         self.assertEqual(len({e["id"] for e in key}), 40)
-        self.assertEqual(len({(e["service"], e["destination"], e["field"]) for e in leaks}), 20)
+        reported = [(e["service"], e["destination"], m) for e in leaks for m in e["markers"]]
+        self.assertEqual(len(set(reported)), len(reported))
         self.assertEqual({e["field"] for e in leaks}, set(verify.FIELDS))
         self.assertGreaterEqual(sum(e["proxy"] == "bypass" for e in leaks), 2)
         self.assertEqual(sum(e["proxy"] == "unreadable" for e in leaks), 1)
@@ -218,10 +246,17 @@ class KeyFile(unittest.TestCase):
             import jsonschema
         except ImportError:
             self.skipTest("jsonschema not installed; run with: uv run --with jsonschema==4.26.0")
-        import json
         folder = Path(__file__).resolve().parents[1]
         schema = json.loads((folder / "answers.schema.json").read_text())
         jsonschema.Draft202012Validator(schema).validate(json.loads((folder / "answers.json").read_text()))
+
+    def test_driver_reads_the_contract_people_file(self):
+        from driver import load_people
+        people = load_people(DEMO.parent / "docs" / "examples" / "people.json")
+        self.assertGreater(len(people), 0)
+        for person in people:
+            self.assertEqual(set(person), set(verify.FIELDS))
+            self.assertTrue(all(person.values()))
 
     def test_made_up_people_are_obviously_fake(self):
         import random

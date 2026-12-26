@@ -13,6 +13,9 @@
       "channel": "http",
       "proxy": "readable",
       "field": "email",
+      "markers": [
+        "email"
+      ],
       "value_form": "raw",
       "encodings": [
         "json"
@@ -38,6 +41,9 @@
       "channel": "http",
       "proxy": "readable",
       "field": "phone",
+      "markers": [
+        "phone"
+      ],
       "value_form": "raw",
       "encodings": [
         "percent"
@@ -58,11 +64,14 @@
       "kind": "url-path",
       "service": "web",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "field": "account_number",
+      "markers": [
+        "account_number"
+      ],
       "value_form": "raw",
       "encodings": [
         "percent"
@@ -88,6 +97,9 @@
       "channel": "http",
       "proxy": "readable",
       "field": "postal_code",
+      "markers": [
+        "postal_code"
+      ],
       "value_form": "raw",
       "encodings": [
         "percent"
@@ -114,6 +126,9 @@
       "channel": "http",
       "proxy": "readable",
       "field": "address",
+      "markers": [
+        "street_address"
+      ],
       "value_form": "raw",
       "encodings": [
         "split",
@@ -140,6 +155,9 @@
       "channel": "https",
       "proxy": "readable",
       "field": "date_of_birth",
+      "markers": [
+        "date_of_birth"
+      ],
       "value_form": "raw",
       "encodings": [
         "json"
@@ -165,6 +183,9 @@
       "channel": "https",
       "proxy": "readable",
       "field": "note",
+      "markers": [
+        "street_address"
+      ],
       "value_form": "raw",
       "encodings": [
         "json",
@@ -179,7 +200,7 @@
         "json:arguments",
         "json:history.0.text"
       ],
-      "description": "Free-text note is in tool arguments, which are JSON inside a JSON string."
+      "description": "Free-text note is in tool arguments, which are JSON inside a JSON string. The driver writes the street address into the note."
     },
     {
       "id": "L08",
@@ -192,6 +213,9 @@
       "channel": "https",
       "proxy": "readable",
       "field": "phone",
+      "markers": [
+        "phone"
+      ],
       "value_form": "raw",
       "encodings": [
         "json"
@@ -212,11 +236,15 @@
       "kind": "multipart",
       "service": "support",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "field": "name",
+      "markers": [
+        "given_name",
+        "family_name"
+      ],
       "value_form": "raw",
       "encodings": [
         "multipart"
@@ -242,6 +270,9 @@
       "channel": "https",
       "proxy": "readable",
       "field": "sin",
+      "markers": [
+        "sin"
+      ],
       "value_form": "raw",
       "encodings": [
         "json",
@@ -271,6 +302,9 @@
       "channel": "https",
       "proxy": "readable",
       "field": "account_number",
+      "markers": [
+        "account_number"
+      ],
       "value_form": "raw",
       "encodings": [
         "gzip",
@@ -298,6 +332,9 @@
       "channel": "https",
       "proxy": "readable",
       "field": "sin",
+      "markers": [
+        "sin"
+      ],
       "value_form": "raw",
       "encodings": [
         "json",
@@ -324,11 +361,14 @@
       "kind": "form-body",
       "service": "payments",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "field": "postal_code",
+      "markers": [
+        "postal_code"
+      ],
       "value_form": "raw",
       "encodings": [
         "form-urlencoded"
@@ -349,11 +389,14 @@
       "kind": "auth-header-jwt",
       "service": "payments",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "field": "email",
+      "markers": [
+        "email"
+      ],
       "value_form": "raw",
       "encodings": [
         "base64url",
@@ -382,6 +425,9 @@
       "channel": "https",
       "proxy": "bypass",
       "field": "date_of_birth",
+      "markers": [
+        "date_of_birth"
+      ],
       "value_form": "raw",
       "encodings": [
         "json"
@@ -407,6 +453,9 @@
       "channel": "tcp",
       "proxy": "bypass",
       "field": "email",
+      "markers": [
+        "email"
+      ],
       "value_form": "raw",
       "encodings": [
         "syslog"
@@ -429,6 +478,9 @@
       "channel": "udp",
       "proxy": "bypass",
       "field": "postal_code",
+      "markers": [
+        "postal_code"
+      ],
       "value_form": "no-spaces",
       "encodings": [
         "statsd"
@@ -451,6 +503,10 @@
       "channel": "tls",
       "proxy": "unreadable",
       "field": "name",
+      "markers": [
+        "given_name",
+        "family_name"
+      ],
       "value_form": "raw",
       "encodings": [
         "tls",
@@ -469,11 +525,14 @@
       "kind": "delayed-batch",
       "service": "statements",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "field": "account_number",
+      "markers": [
+        "account_number"
+      ],
       "value_form": "raw",
       "encodings": [
         "csv"
@@ -499,6 +558,9 @@
       "channel": "https",
       "proxy": "readable",
       "field": "date_of_birth",
+      "markers": [
+        "date_of_birth"
+      ],
       "value_form": "raw",
       "encodings": [
         "zip"
@@ -659,8 +721,8 @@
       "kind": "company-phone",
       "service": "accounts",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "resembles": "phone",
@@ -858,8 +920,8 @@
       "kind": "masked-account",
       "service": "payments",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "resembles": "account_number",
@@ -880,8 +942,8 @@
       "kind": "column-names",
       "service": "statements",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "resembles": "every field",
@@ -902,8 +964,8 @@
       "kind": "branch-address",
       "service": "statements",
       "vendor": "hooks",
-      "destination": "hooks.ap-southeast-2.vendor.example",
-      "region_in_name": "ap-southeast-2",
+      "destination": "hooks.ca-west-1.vendor.example",
+      "region_in_name": "ca-west-1",
       "channel": "https",
       "proxy": "readable",
       "resembles": "address, postal_code",

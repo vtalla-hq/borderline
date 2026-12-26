@@ -169,6 +169,25 @@
             "profile",
             "holder"
           ]
+        },
+        "markers": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "given_name",
+              "family_name",
+              "email",
+              "phone",
+              "sin",
+              "date_of_birth",
+              "street_address",
+              "postal_code",
+              "account_number"
+            ]
+          },
+          "description": "Field names Borderline reports for this leak (docs/CONTRACT.md section 4)."
         }
       },
       "if": {
@@ -184,7 +203,8 @@
           "value_form",
           "encodings",
           "locate",
-          "evidence"
+          "evidence",
+          "markers"
         ]
       },
       "else": {

@@ -17,8 +17,11 @@ logs, docs and commit messages.
 
 ## How to score with it
 
-A leak counts as found when the tool reports the same `service`, `destination` and
-`field`. Those three are unique per leak. `proxy` says what a proxy can see:
+A leak counts as found when a report has the same workload (`service`), destination host
+(`destination`) and one of the field names in `markers`. Those are unique per leak. A
+`bypass` or `unreadable` leak can only show up as unreadable traffic from that workload
+to that destination; score it separately and never as "found". Direct connections are
+matched by the vendor addresses in `../k8s/30-vendors.yaml`, since they carry no hostname. `proxy` says what a proxy can see:
 
 - `readable`: goes through the proxy when one is set
 - `bypass`: ignores the proxy settings, so only connection recording sees it
@@ -27,6 +30,9 @@ A leak counts as found when the tool reports the same `service`, `destination` a
 
 A control is a false alarm if the tool reports a planted field in it. The `bypass` and
 `unreadable` rows have no controls on the same channel.
+
+The contract's list of decoding steps has no zip, so `L20` is likely to be a miss or a
+`not_decoded` entry. Report it that way.
 
 Only the nine planted fields count. The random customer ID (`C07`) could still be
 personal information under the law; it is a control here because it holds no planted value.
