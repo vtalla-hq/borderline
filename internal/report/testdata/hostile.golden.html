@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-Ltnx4V6HqObeYNVJH0dKNQ3QfJ8VXsCRtHYzI7xbp3M='; base-uri 'none'; form-action 'none'">
+<style>:root { --ink: #1d2126; --soft: #575f69; --rule: #cfd4da; --abroad: #a8231c; --canada: #8a5300; --home: #245a8c; --unknown: #5c5c5c; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 960px; padding: 32px 24px; color: var(--ink); background: #fff; font: 15px/1.5 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+h1 { font-size: 34px; line-height: 1.15; margin: 0; }
+h2 { font-size: 20px; margin: 36px 0 8px; }
+h3 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+p { margin: 0 0 10px; }
+.kicker, .meta, .small, .under { color: var(--soft); font-size: 13px; }
+.kicker { margin: 0 0 4px; }
+.small { margin-top: 8px; }
+.advice { font-size: 17px; margin: 6px 0; }
+.meta, article p { overflow-wrap: anywhere; }
+.under { display: block; overflow-wrap: anywhere; }
+.notice { border: 1px solid var(--ink); padding: 10px 14px; margin: 18px 0; }
+.figures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.figure { border-top: 4px solid var(--ink); padding: 8px 0; font-size: 18px; }
+.figure b { font-size: 40px; line-height: 1; margin-right: 4px; }
+.figure span { display: block; color: var(--soft); font-size: 13px; }
+.gaps { border-left: 4px solid var(--ink); padding: 2px 0 2px 14px; margin-top: 12px; }
+.gaps h2 { font-size: 16px; margin: 0 0 4px; }
+.gaps ul { margin: 0; padding-left: 18px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; min-width: 72px; }
+thead th { overflow-wrap: normal; border-bottom: 2px solid var(--ink); font-size: 13px; }
+tbody th { font-weight: 400; }
+.coverage th { overflow-wrap: normal; }
+.borders tbody th { font-weight: 600; }
+.tag { border: 1px solid var(--soft); color: var(--soft); border-radius: 3px; font-size: 11px; padding: 0 4px; white-space: nowrap; }
+.tag.new { background: var(--ink); border-color: var(--ink); color: #fff; }
+.fact { white-space: nowrap; }
+.fact.yes { font-weight: 700; }
+.fact.unknown { font-style: italic; }
+svg { display: block; width: 100%; min-width: 640px; }
+svg text { font-size: 12px; fill: var(--ink); }
+svg text.sub { font-size: 10.5px; fill: var(--soft); }
+svg text.column { font-weight: 600; }
+.node rect { fill: #f3f5f7; stroke: #9aa3ad; }
+.line { fill: none; stroke-width: 2; stroke: var(--unknown); }
+.line.abroad { stroke: var(--abroad); }
+.line.canada { stroke: var(--canada); }
+.line.home { stroke: var(--home); }
+.line.dark { stroke-dasharray: 5 4; }
+.node.dark rect { stroke: var(--ink); stroke-dasharray: 5 4; }
+.node.abroad rect { stroke: var(--abroad); stroke-width: 2; }
+.node.canada rect { stroke: var(--canada); stroke-width: 2; }
+.node.home rect { stroke: var(--home); stroke-width: 2; }
+.node.unknown rect { stroke: var(--unknown); stroke-width: 2; }
+article { border-top: 1px solid var(--rule); padding: 14px 0 4px; }
+.findings { list-style: none; margin: 0; padding: 0; }
+.findings p { margin: 8px 0 4px; }
+pre { margin: 0 0 10px; padding: 8px 10px; background: #f3f5f7; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, Consolas, "Liberation Mono", monospace; }
+mark { background: #ffe08a; color: inherit; font-weight: 700; }
+footer { border-top: 1px solid var(--rule); margin-top: 36px; padding-top: 14px; font-size: 13px; color: var(--soft); }
+a { color: var(--home); }
+@media (max-width: 600px) {
+  body { padding: 20px 16px; }
+  .scroll table { min-width: 640px; }
+  .scroll table.borders, .scroll table.coverage, .borders th, .borders td { min-width: 0; }
+}
+@media print {
+  @page { size: letter; margin: 14mm 13mm 16mm; @bottom-left { content: "Borderline: technical test, not legal advice"; font: 8pt sans-serif; } @bottom-right { content: counter(page) " / " counter(pages); font: 8pt sans-serif; } }
+  body { max-width: none; padding: 0; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  table { font-size: 8.5pt; }
+  th, td { min-width: 0; padding-right: 8px; }
+  svg { min-width: 0; }
+  .under, .small, .meta, .kicker { font-size: 8pt; }
+  h2, h3, h2 + p, article > p { break-after: avoid; }
+  tr, .notice, .figures, .gaps, .findings li, article > p { break-inside: avoid; }
+}
+</style>
+<title>Borderline report &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title>
+</head>
+<body>
+<header>
+<p class="kicker">Borderline test report</p>
+<h1>Leaks found</h1>
+<p class="advice">Planted customer data left the cluster.</p>
+<p class="meta">Run &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; in namespace &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, started 2026-01-02 15:04:00 UTC, finished 2026-01-02 15:04:50 UTC</p>
+</header>
+
+<p class="notice"><strong>Technical test, not legal advice.</strong> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</p>
+
+<section class="figures">
+<div class="figure"><b>7</b> leaks<span>6 not in the baseline</span></div>
+<div class="figure"><b>2</b> unreadable<span>Could hide more leaks</span></div>
+</section>
+
+<section class="gaps">
+<h2>What this run could not check</h2>
+<ul><li>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</li></ul>
+</section>
+
+<section>
+<h2>Which border was crossed</h2>
+<p>Quebec and Canada are answered separately: data sent to Ontario has left Quebec but not Canada. Numbers are leaks.</p>
+<div class="scroll"><table class="borders">
+<thead><tr><th>Border</th><th>Left, confirmed</th><th>Left, likely</th><th>Unknown</th><th>Did not leave</th></tr></thead>
+<tbody><tr><th>Quebec</th><td>0</td><td>0</td><td>7</td><td>0</td></tr>
+<tr><th>Canada</th><td>0</td><td>0</td><td>7</td><td>0</td></tr>
+</tbody></table></div>
+<p class="small"><b>Confirmed:</b> the vendor's own address names the region. <b>Likely:</b> a location database says so. <b>Unknown:</b> no evidence, or a network that answers from many places.</p>
+</section>
+
+<section>
+<h2>Where the data went</h2>
+<p>One solid line per leak. Dashed lines are traffic nobody could read.</p>
+<div class="scroll"><svg viewBox="-1 0 762 196" role="img" aria-label="Map from field to service to vendor to place. The tables below hold the same information.">
+<path class="line unknown" d="M160 34C180 34 180 50 200 50M360 50C380 50 380 50 400 50M560 50C580 50 580 50 600 50"><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<path class="line unknown" d="M160 50C180 50 180 66 200 66M360 66C380 66 380 66 400 66M560 66C580 66 580 66 600 66"><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<path class="line unknown" d="M160 66C180 66 180 82 200 82M360 82C380 82 380 82 400 82M560 82C580 82 580 82 600 82"><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<path class="line unknown" d="M160 82C180 82 180 98 200 98M360 98C380 98 380 98 400 98M560 98C580 98 580 98 600 98"><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<path class="line unknown" d="M160 98C180 98 180 114 200 114M360 114C380 114 380 114 400 114M560 114C580 114 580 114 600 114"><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<path class="line unknown" d="M160 114C180 114 180 130 200 130M360 130C380 130 380 130 400 130M560 130C580 130 580 130 600 130"><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<path class="line unknown" d="M160 130C180 130 180 146 200 146M360 146C380 146 380 146 400 146M560 146C580 146 580 146 600 146"><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<path class="line dark unknown" d="M160 167C180 167 180 162 200 162M360 162C380 162 380 162 400 162M560 162C580 162 580 162 600 162"><title>Contents unknown &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &gt; Place unknown</title></path>
+<text class="column" x="0" y="13">Field</text>
+<g class="node "><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title><rect x="0" y="26" width="160" height="112" rx="3"/><text x="8" y="86">&#34;&gt;&lt;script&gt;alert(1)&lt;/scr…</text></g>
+<g class="node dark"><title>Contents unknown &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title><rect x="0" y="148" width="160" height="38" rx="3"/><text x="8" y="164">Contents unknown</text><text class="sub" x="8" y="178">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</text></g>
+<text class="column" x="200" y="13">Service</text>
+<g class="node "><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title><rect x="200" y="42" width="160" height="128" rx="3"/><text x="208" y="110">&#34;&gt;&lt;script&gt;alert(1)&lt;/scr…</text></g>
+<text class="column" x="400" y="13">Vendor</text>
+<g class="node "><title>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</title><rect x="400" y="42" width="160" height="128" rx="3"/><text x="408" y="103">&#34;&gt;&lt;script&gt;alert(1)&lt;/scr…</text><text class="sub" x="408" y="117">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</text></g>
+<text class="column" x="600" y="13">Place</text>
+<g class="node unknown"><title>Place unknown</title><rect x="600" y="42" width="160" height="128" rx="3"/><text x="608" y="110">Place unknown</text></g>
+</svg></div>
+
+</section>
+
+<section>
+<h2>Leaks</h2>
+<div class="scroll"><table>
+<thead><tr><th>Field</th><th>Service</th><th>Sent to</th><th>Place</th><th>Left Quebec</th><th>Left Canada</th><th>Times</th></tr></thead>
+<tbody><tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="tag new">new</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:8443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>1</td></tr>
+<tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="tag new">new</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>1</td></tr>
+<tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="tag new">new</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>1</td></tr>
+<tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="tag new">new</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>1</td></tr>
+<tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="tag new">new</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>1</td></tr>
+<tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="tag">accepted</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>7</td></tr>
+<tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; <span class="tag new">new</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>1</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>Unreadable traffic</h2>
+<p>This traffic left the app and its contents were not checked. Treat each line as a possible leak.</p>
+<div class="scroll"><table>
+<thead><tr><th>Why</th><th>Service</th><th>Sent to</th><th>Place</th><th>Left Quebec</th><th>Left Canada</th><th>Seen</th></tr></thead>
+<tbody><tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:5514</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>2026-01-02 15:04:33 UTC</td></tr>
+<tr><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;:443</span></td><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td><td><span class="fact unknown">Unknown</span></td><td><span class="fact unknown">Unknown</span></td><td>2026-01-02 15:04:35 UTC</td></tr>
+</tbody></table></div>
+</section>
+
+<section>
+<h2>Evidence</h2>
+<p>The highlighted value is a planted, synthetic one. Text around it that looks like a key, a number or an address is masked here, but not in the JSON report.</p>
+<article>
+<h3>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, from &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h3>
+<p class="meta">Fingerprint &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;. Seen 1 time, starting 2026-01-02 15:04:11 UTC. People: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+<p><b>Place:</b> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; </p>
+<ul class="findings"><li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:01 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:02 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:03 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:04 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:05 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+</ul>
+<p class="small">8 more in the JSON report.</p>
+</article>
+<article>
+<h3>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, from &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h3>
+<p class="meta">Fingerprint &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;. Seen 1 time, starting 2026-01-02 15:04:09 UTC. People: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+<p><b>Place:</b> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; </p>
+<ul class="findings"><li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:01 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:02 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:03 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:04 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:05 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+</ul>
+<p class="small">8 more in the JSON report.</p>
+</article>
+<article>
+<h3>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, from &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h3>
+<p class="meta">Fingerprint &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;. Seen 1 time, starting 2026-01-02 15:04:10 UTC. People: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+<p><b>Place:</b> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; </p>
+<ul class="findings"><li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:01 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:02 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:03 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:04 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:05 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+</ul>
+<p class="small">8 more in the JSON report.</p>
+</article>
+<article>
+<h3>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, from &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h3>
+<p class="meta">Fingerprint &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;. Seen 1 time, starting 2026-01-02 15:04:12 UTC. People: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+<p><b>Place:</b> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; </p>
+<ul class="findings"><li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:01 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:02 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:03 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:04 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:05 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+</ul>
+<p class="small">8 more in the JSON report.</p>
+</article>
+<article>
+<h3>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, from &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h3>
+<p class="meta">Fingerprint &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;. Seen 1 time, starting 2026-01-02 15:04:08 UTC. People: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+<p><b>Place:</b> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; </p>
+<ul class="findings"><li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:01 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:02 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:03 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:04 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:05 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+</ul>
+<p class="small">8 more in the JSON report.</p>
+</article>
+<article>
+<h3>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, from &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h3>
+<p class="meta">Fingerprint &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;. Seen 7 times, starting 2026-01-02 15:04:01 UTC. People: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+<p><b>Place:</b> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; </p>
+<ul class="findings"><li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:01 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:02 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:03 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:04 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:05 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+</ul>
+<p class="small">8 more in the JSON report.</p>
+</article>
+<article>
+<h3>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, from &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</h3>
+<p class="meta">Fingerprint &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;. Seen 1 time, starting 2026-01-02 15:04:13 UTC. People: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+<p><b>Place:</b> &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; </p>
+<ul class="findings"><li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:01 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:02 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:03 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:04 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+<li><p>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt; &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, body, to &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;<span class="under">2026-01-02 15:04:05 UTC, &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;, byte 41, joined from 1 other request</span></p>
+<pre><mark>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</mark></pre></li>
+</ul>
+<p class="small">8 more in the JSON report.</p>
+</article>
+</section>
+
+<section>
+<h2>Coverage</h2>
+<div class="scroll"><table class="coverage"><tbody>
+<tr><th>Requests read</th><td>212</td><th>Bytes of request bodies</th><td>90210</td></tr>
+<tr><th>Connections seen</th><td>214</td><th>Connections that skipped the proxy</th><td>1</td></tr>
+<tr><th>Proxy sensors</th><td>1</td><th>eBPF sensors</th><td>1</td></tr>
+<tr><th>Events lost</th><td>0</td><th>Matcher</th><td>&#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;</td></tr>
+</tbody></table></div>
+</section>
+
+<footer>
+<p>Quebec's Law 25 requires a privacy impact assessment before a business sends personal information outside Quebec, plus a written agreement. This report can support that work and does not replace it. See the <a href="https://cai.gouv.qc.ca/espace-evolutif-modernisation-lois/thematiques/communication-renseignements-personnels-hors-Quebec">Quebec privacy regulator's page</a>.</p>
+
+<p>Written 2026-01-02 15:04:55 UTC. Run status: &#34;&gt;&lt;script&gt;alert(1)&lt;/script&gt;.</p>
+</footer>
+</body>
+</html>
+

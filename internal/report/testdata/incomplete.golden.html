@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'sha256-Ltnx4V6HqObeYNVJH0dKNQ3QfJ8VXsCRtHYzI7xbp3M='; base-uri 'none'; form-action 'none'">
+<style>:root { --ink: #1d2126; --soft: #575f69; --rule: #cfd4da; --abroad: #a8231c; --canada: #8a5300; --home: #245a8c; --unknown: #5c5c5c; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 960px; padding: 32px 24px; color: var(--ink); background: #fff; font: 15px/1.5 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+h1 { font-size: 34px; line-height: 1.15; margin: 0; }
+h2 { font-size: 20px; margin: 36px 0 8px; }
+h3 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+p { margin: 0 0 10px; }
+.kicker, .meta, .small, .under { color: var(--soft); font-size: 13px; }
+.kicker { margin: 0 0 4px; }
+.small { margin-top: 8px; }
+.advice { font-size: 17px; margin: 6px 0; }
+.meta, article p { overflow-wrap: anywhere; }
+.under { display: block; overflow-wrap: anywhere; }
+.notice { border: 1px solid var(--ink); padding: 10px 14px; margin: 18px 0; }
+.figures { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.figure { border-top: 4px solid var(--ink); padding: 8px 0; font-size: 18px; }
+.figure b { font-size: 40px; line-height: 1; margin-right: 4px; }
+.figure span { display: block; color: var(--soft); font-size: 13px; }
+.gaps { border-left: 4px solid var(--ink); padding: 2px 0 2px 14px; margin-top: 12px; }
+.gaps h2 { font-size: 16px; margin: 0 0 4px; }
+.gaps ul { margin: 0; padding-left: 18px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; min-width: 72px; }
+thead th { overflow-wrap: normal; border-bottom: 2px solid var(--ink); font-size: 13px; }
+tbody th { font-weight: 400; }
+.coverage th { overflow-wrap: normal; }
+.borders tbody th { font-weight: 600; }
+.tag { border: 1px solid var(--soft); color: var(--soft); border-radius: 3px; font-size: 11px; padding: 0 4px; white-space: nowrap; }
+.tag.new { background: var(--ink); border-color: var(--ink); color: #fff; }
+.fact { white-space: nowrap; }
+.fact.yes { font-weight: 700; }
+.fact.unknown { font-style: italic; }
+svg { display: block; width: 100%; min-width: 640px; }
+svg text { font-size: 12px; fill: var(--ink); }
+svg text.sub { font-size: 10.5px; fill: var(--soft); }
+svg text.column { font-weight: 600; }
+.node rect { fill: #f3f5f7; stroke: #9aa3ad; }
+.line { fill: none; stroke-width: 2; stroke: var(--unknown); }
+.line.abroad { stroke: var(--abroad); }
+.line.canada { stroke: var(--canada); }
+.line.home { stroke: var(--home); }
+.line.dark { stroke-dasharray: 5 4; }
+.node.dark rect { stroke: var(--ink); stroke-dasharray: 5 4; }
+.node.abroad rect { stroke: var(--abroad); stroke-width: 2; }
+.node.canada rect { stroke: var(--canada); stroke-width: 2; }
+.node.home rect { stroke: var(--home); stroke-width: 2; }
+.node.unknown rect { stroke: var(--unknown); stroke-width: 2; }
+article { border-top: 1px solid var(--rule); padding: 14px 0 4px; }
+.findings { list-style: none; margin: 0; padding: 0; }
+.findings p { margin: 8px 0 4px; }
+pre { margin: 0 0 10px; padding: 8px 10px; background: #f3f5f7; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 ui-monospace, Consolas, "Liberation Mono", monospace; }
+mark { background: #ffe08a; color: inherit; font-weight: 700; }
+footer { border-top: 1px solid var(--rule); margin-top: 36px; padding-top: 14px; font-size: 13px; color: var(--soft); }
+a { color: var(--home); }
+@media (max-width: 600px) {
+  body { padding: 20px 16px; }
+  .scroll table { min-width: 640px; }
+  .scroll table.borders, .scroll table.coverage, .borders th, .borders td { min-width: 0; }
+}
+@media print {
+  @page { size: letter; margin: 14mm 13mm 16mm; @bottom-left { content: "Borderline: technical test, not legal advice"; font: 8pt sans-serif; } @bottom-right { content: counter(page) " / " counter(pages); font: 8pt sans-serif; } }
+  body { max-width: none; padding: 0; font-size: 10pt; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  table { font-size: 8.5pt; }
+  th, td { min-width: 0; padding-right: 8px; }
+  svg { min-width: 0; }
+  .under, .small, .meta, .kicker { font-size: 8pt; }
+  h2, h3, h2 + p, article > p { break-after: avoid; }
+  tr, .notice, .figures, .gaps, .findings li, article > p { break-inside: avoid; }
+}
+</style>
+<title>Borderline report r000-00000000</title>
+</head>
+<body>
+<header>
+<p class="kicker">Borderline test report</p>
+<h1>Incomplete</h1>
+<p class="advice">No leak was found, but part of the traffic was not checked. Do not read this as a pass.</p>
+<p class="meta">Run r000-00000000 in namespace bank-test, started 2026-01-02 15:04:00 UTC, not finished</p>
+</header>
+
+<p class="notice"><strong>Technical test, not legal advice.</strong> This is a technical test of synthetic data on a test system, not legal advice. A location describes where a network address appears to be, not where a vendor stores data. Hashed, encrypted or paraphrased data can leave without being detected. This run used the plain-text search, which cannot see into encoded or compressed data.</p>
+
+<section class="figures">
+<div class="figure"><b>0</b> leaks<span>0 not in the baseline</span></div>
+<div class="figure"><b>0</b> unreadable<span>But this run did not see everything</span></div>
+</section>
+
+<section class="gaps">
+<h2>What this run could not check</h2>
+<ul><li>The run has not finished.</li><li>No proxy sensor connected, so request contents were not read.</li><li>No eBPF sensor connected, so traffic that skipped the proxy would not be noticed.</li><li>No outgoing request was captured.</li></ul>
+</section>
+
+<section>
+<h2>Which border was crossed</h2>
+<p>Quebec and Canada are answered separately: data sent to Ontario has left Quebec but not Canada. Numbers are leaks.</p>
+<div class="scroll"><table class="borders">
+<thead><tr><th>Border</th><th>Left, confirmed</th><th>Left, likely</th><th>Unknown</th><th>Did not leave</th></tr></thead>
+<tbody><tr><th>Quebec</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><th>Canada</th><td>0</td><td>0</td><td>0</td><td>0</td></tr>
+</tbody></table></div>
+<p class="small"><b>Confirmed:</b> the vendor's own address names the region. <b>Likely:</b> a location database says so. <b>Unknown:</b> no evidence, or a network that answers from many places.</p>
+</section>
+
+
+
+<section>
+<h2>Leaks</h2>
+<p>None observed. This is not proof of safety.</p>
+</section>
+
+<section>
+<h2>Unreadable traffic</h2>
+<p>None was seen.</p>
+</section>
+
+
+
+<section>
+<h2>Coverage</h2>
+<div class="scroll"><table class="coverage"><tbody>
+<tr><th>Requests read</th><td>0</td><th>Bytes of request bodies</th><td>0</td></tr>
+<tr><th>Connections seen</th><td>0</td><th>Connections that skipped the proxy</th><td>0</td></tr>
+<tr><th>Proxy sensors</th><td>0</td><th>eBPF sensors</th><td>0</td></tr>
+<tr><th>Events lost</th><td>0</td><th>Matcher</th><td>plaintext</td></tr>
+</tbody></table></div>
+</section>
+
+<footer>
+<p>Quebec's Law 25 requires a privacy impact assessment before a business sends personal information outside Quebec, plus a written agreement. This report can support that work and does not replace it. See the <a href="https://cai.gouv.qc.ca/espace-evolutif-modernisation-lois/thematiques/communication-renseignements-personnels-hors-Quebec">Quebec privacy regulator's page</a>.</p>
+
+<p>Written 2026-01-02 15:04:00 UTC. Run status: running.</p>
+</footer>
+</body>
+</html>
+

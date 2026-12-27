@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{{.Head}}
+<title>Borderline report {{.Run.ID}}</title>
+</head>
+<body>
+<header>
+<p class="kicker">Borderline test report</p>
+<h1>{{.Headline}}</h1>
+<p class="advice">{{.Advice}}</p>
+<p class="meta">Run {{.Run.ID}} in namespace {{.Run.Namespace}}, started {{.Started}}, {{.Finished}}</p>
+</header>
+
+<p class="notice"><strong>Technical test, not legal advice.</strong> {{.Notice}}</p>
+
+<section class="figures">
+<div class="figure"><b>{{len .Leaks}}</b> {{if eq (len .Leaks) 1}}leak{{else}}leaks{{end}}<span>{{.New}} not in the baseline</span></div>
+<div class="figure"><b>{{len .Unreadable}}</b> unreadable<span>{{if .Unreadable}}Could hide more leaks{{else if .Reasons}}But this run did not see everything{{else}}All traffic seen was read{{end}}</span></div>
+</section>
+{{with .Reasons}}
+<section class="gaps">
+<h2>What this run could not check</h2>
+<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>
+</section>
+{{end}}
+<section>
+<h2>Which border was crossed</h2>
+<p>Quebec and Canada are answered separately: data sent to Ontario has left Quebec but not Canada. Numbers are leaks.</p>
+<div class="scroll"><table class="borders">
+<thead><tr><th>Border</th><th>Left, confirmed</th><th>Left, likely</th><th>Unknown</th><th>Did not leave</th></tr></thead>
+<tbody>{{range .Borders}}<tr><th>{{.Name}}</th><td>{{.LeftConfirmed}}</td><td>{{.LeftLikely}}</td><td>{{.Unknown}}</td><td>{{.Stay}}</td></tr>
+{{end}}</tbody></table></div>
+<p class="small"><b>Confirmed:</b> the vendor's own address names the region. <b>Likely:</b> a location database says so. <b>Unknown:</b> no evidence, or a network that answers from many places.</p>
+</section>
+
+{{if .Map.Lines}}<section>
+<h2>Where the data went</h2>
+<p>One solid line per leak. Dashed lines are traffic nobody could read.</p>
+<div class="scroll"><svg viewBox="-1 0 {{.Map.Width}} {{.Map.Height}}" role="img" aria-label="Map from field to service to vendor to place. The tables below hold the same information.">
+{{range .Map.Lines}}<path class="line {{.Class}}" d="{{.D}}"><title>{{.Title}}</title></path>
+{{end}}{{range .Map.Columns}}<text class="column" x="{{.X}}" y="13">{{.Name}}</text>
+{{range .Nodes}}<g class="node {{.Class}}"><title>{{.Full}}</title><rect x="{{.X}}" y="{{.Y}}" width="{{.Width}}" height="{{.Height}}" rx="3"/><text x="{{.TextX}}" y="{{.TextY}}">{{.Label}}</text>{{if .Sub}}<text class="sub" x="{{.TextX}}" y="{{.SubY}}">{{.Sub}}</text>{{end}}</g>
+{{end}}{{end}}</svg></div>
+{{if .Map.Hidden}}<p class="small">{{.Map.Hidden}} more did not fit on the map. The tables have them all.</p>{{end}}
+</section>{{end}}
+
+<section>
+<h2>Leaks</h2>
+{{if .Leaks}}<div class="scroll"><table>
+<thead><tr><th>Field</th><th>Service</th><th>Sent to</th><th>Place</th><th>Left Quebec</th><th>Left Canada</th><th>Times</th></tr></thead>
+<tbody>{{range .Leaks}}<tr><td>{{.Field}} {{if .New}}<span class="tag new">new</span>{{else}}<span class="tag">accepted</span>{{end}}</td><td>{{.Workload}}</td>{{template "to" .To}}<td>{{.Count}}</td></tr>
+{{end}}</tbody></table></div>{{else}}<p>None observed. This is not proof of safety.</p>{{end}}
+</section>
+
+<section>
+<h2>Unreadable traffic</h2>
+{{if .Unreadable}}<p>This traffic left the app and its contents were not checked. Treat each line as a possible leak.</p>
+<div class="scroll"><table>
+<thead><tr><th>Why</th><th>Service</th><th>Sent to</th><th>Place</th><th>Left Quebec</th><th>Left Canada</th><th>Seen</th></tr></thead>
+<tbody>{{range .Unreadable}}<tr><td>{{.Reason}}{{with .Detail}}<span class="under">{{.}}</span>{{end}}</td><td>{{.Workload}}</td>{{template "to" .To}}<td>{{.When}}</td></tr>
+{{end}}</tbody></table></div>{{else}}<p>None was seen.</p>{{end}}
+</section>
+
+{{if .Leaks}}<section>
+<h2>Evidence</h2>
+<p>The highlighted value is a planted, synthetic one. Text around it that looks like a key, a number or an address is masked here, but not in the JSON report.</p>
+{{range .Leaks}}<article>
+<h3>{{.Field}}, from {{.Workload}} to {{or .To.Vendor .To.Address}}</h3>
+<p class="meta">Fingerprint {{.Fingerprint}}. Seen {{$.Plural .Count "time" "times"}}, starting {{.FirstSeen}}. People: {{.People}}.</p>
+<p><b>Place:</b> {{range .To.Evidence}}{{.}} {{end}}</p>
+<ul class="findings">{{range .Findings}}<li><p>{{.Where}}{{with .IP}}, to {{.}}{{end}}<span class="under">{{.When}}, {{.Person}}, byte {{.Offset}}{{with .Steps}}, after undoing {{.}}{{end}}{{if .Joined}}, joined from {{$.Plural .Joined "other request" "other requests"}}{{end}}</span></p>
+<pre>{{range .Excerpt}}{{if .Match}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}</pre></li>
+{{end}}</ul>
+{{if .More}}<p class="small">{{.More}} more in the JSON report.</p>{{end}}
+</article>
+{{end}}</section>{{end}}
+
+<section>
+<h2>Coverage</h2>
+<div class="scroll"><table class="coverage"><tbody>
+<tr><th>Requests read</th><td>{{.Coverage.Captures}}</td><th>Bytes of request bodies</th><td>{{.Coverage.BodyBytes}}</td></tr>
+<tr><th>Connections seen</th><td>{{.Coverage.Connections}}</td><th>Connections that skipped the proxy</th><td>{{.Coverage.DirectConnections}}</td></tr>
+<tr><th>Proxy sensors</th><td>{{.Coverage.ProxySensors}}</td><th>eBPF sensors</th><td>{{.Coverage.EBPFSensors}}</td></tr>
+<tr><th>Events lost</th><td>{{.Coverage.DroppedEvents}}</td><th>Matcher</th><td>{{.Run.Matcher}}</td></tr>
+</tbody></table></div>
+</section>
+
+<footer>
+<p>Quebec's Law 25 requires a privacy impact assessment before a business sends personal information outside Quebec, plus a written agreement. This report can support that work and does not replace it. See the <a href="https://cai.gouv.qc.ca/espace-evolutif-modernisation-lois/thematiques/communication-renseignements-personnels-hors-Quebec">Quebec privacy regulator's page</a>.</p>
+{{if .DBIP}}<p><a href="https://db-ip.com">IP Geolocation by DB-IP</a></p>{{end}}
+<p>Written {{.Generated}}. Run status: {{.Run.Status}}.</p>
+</footer>
+</body>
+</html>
+{{define "to"}}<td>{{with .Vendor}}{{.}}<span class="under">{{$.Address}}</span>{{else}}{{.Address}}{{end}}</td><td>{{.Place}}</td><td><span class="fact {{.Quebec.Class}}">{{.Quebec.Text}}</span></td><td><span class="fact {{.Canada.Class}}">{{.Canada.Text}}</span></td>{{end}}
