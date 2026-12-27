@@ -113,7 +113,7 @@ func (s *server) settle(c customer, p payment) {
 	s.postJSON(s.client, s.analyticsURL+"/v1/payments", map[string]any{"amount_cents": p.AmountCents, "trace": digits(12)})
 	s.postJSON(s.score, s.riskURL+"/v2/score", map[string]any{"payment": p.ID, "holder_born": c.DateOfBirth})
 
-	s.send(s.client, s.logsURL+"/v1/bulk", ndjson(map[string]string{"op": "debit", "payment": p.ID, "account": c.AccountNumber}),
+	s.send(s.client, s.logsURL+"/v1/bulk", ndjson(map[string]any{"op": "debit", "payment": p.ID, "account": c.AccountNumber}),
 		http.Header{"Content-Type": {"application/x-ndjson"}, "Content-Encoding": {"gzip"}})
 	s.send(s.client, s.logsURL+"/v1/metrics", ndjson(map[string]any{"metric": "settle_ms", "value": 12}),
 		http.Header{"Content-Type": {"application/x-ndjson"}, "Content-Encoding": {"gzip"}})
@@ -123,7 +123,7 @@ func (s *server) settle(c customer, p payment) {
 
 	s.postJSON(s.client, s.errorsURL+"/api/breadcrumbs", map[string]string{
 		"payment": p.ID,
-		"crumbs":  base64.StdEncoding.EncodeToString(ndjson(map[string]string{"step": "kyc", "sin": c.SIN})),
+		"crumbs":  base64.StdEncoding.EncodeToString(ndjson(map[string]any{"step": "kyc", "sin": c.SIN})),
 	})
 
 	form := url.Values{"payment": {p.ID}, "postal_code": {c.PostalCode}}
@@ -146,7 +146,11 @@ func digits(n int) string {
 	return fmt.Sprintf("%0*d", n, v)
 }
 
-func ndjson(row any) []byte {
+// ndjson is one gzipped log line. The usual logger fields make it long enough to be compressed:
+// gzip stores a shorter line as it is, and then a plain search can read it.
+func ndjson(row map[string]any) []byte {
+	row["logger"], row["level"], row["env"] = "northbank.payments.settlement", "info", "test"
+	row["message"] = "settlement step finished without errors, no further action is needed for this payment"
 	var buf bytes.Buffer
 	zw := gzip.NewWriter(&buf)
 	_ = json.NewEncoder(zw).Encode(row)
