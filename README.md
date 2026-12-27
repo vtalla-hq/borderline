@@ -8,14 +8,16 @@ It reports "left Quebec" and "left Canada" as separate facts, since data sent to
 
 ## Status
 
-In progress. Working now:
+It runs end to end in Kubernetes. In a demo bank with 20 planted leaks it found 8, saw 5 more as traffic it could not read, missed 7 and raised no false alarms. That is with a plain-text search. The decoder for nested encodings isn't built yet. [docs/RESULTS.md](docs/RESULTS.md) has the details.
+
+Working:
 
 - fake customers whose every field is a traceable value, with insurance numbers that always fail the checksum
 - the safety guard
-- the collector (gRPC), plain-text matcher, PostgreSQL storage and JSON report
-- accepted-leak baselines and exit codes for CI
-
-Not built yet: the egress proxy, eBPF sensor, nested decoder, location grading, web viewer and operator. Until the sensors exist, `borderline run` has no traffic to look at.
+- an egress proxy that reads requests, and an eBPF sensor that notices traffic skipping it
+- location grading, with Quebec and Canada kept apart
+- reports as JSON, HTML and PDF, a [web viewer](web/), baselines and exit codes for CI
+- an operator, a Helm chart and a GitHub Action: [deploy/README.md](deploy/README.md)
 
 ## Try it
 
