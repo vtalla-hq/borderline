@@ -24,7 +24,7 @@ table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { text-align: left; vertical-align: top; padding: 7px 12px 7px 0; border-bottom: 1px solid var(--rule); overflow-wrap: anywhere; min-width: 72px; }
 thead th { overflow-wrap: normal; border-bottom: 2px solid var(--ink); font-size: 13px; }
 tbody th { font-weight: 400; }
-.coverage th { overflow-wrap: normal; }
+.borders th, .coverage th { overflow-wrap: normal; }
 .borders tbody th { font-weight: 600; }
 .tag { border: 1px solid var(--soft); color: var(--soft); border-radius: 3px; font-size: 11px; padding: 0 4px; white-space: nowrap; }
 .tag.new { background: var(--ink); border-color: var(--ink); color: #fff; }
