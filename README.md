@@ -6,6 +6,8 @@ Borderline checks the claim "your data stays in Canada". It plants fake customer
 
 It reports "left Quebec" and "left Canada" as separate facts, since data sent to Ontario has done one and not the other. Traffic it cannot read is reported as unreadable, never as safe.
 
+**See a sample report:** https://borderline-phi.vercel.app. Choose "View the synthetic demo"; everything in it is invented. A report you open there is read in your browser and not sent anywhere.
+
 ## Status
 
 It runs end to end in Kubernetes. In a demo bank with 20 planted leaks it found 8, saw 5 more as traffic it could not read, missed 7 and raised no false alarms. That is with a plain-text search. The decoder for nested encodings isn't built yet. [docs/RESULTS.md](docs/RESULTS.md) has the details.
