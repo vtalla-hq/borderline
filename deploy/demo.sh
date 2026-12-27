@@ -11,7 +11,7 @@ node=kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc
 for tool in docker kind kubectl helm jq openssl; do
   command -v "$tool" >/dev/null || { echo "This demo needs $tool." >&2; exit 2; }
 done
-if kind get clusters 2>/dev/null | grep -qx "$cluster"; then
+if grep -qx "$cluster" <<<"$(kind get clusters 2>/dev/null)"; then
   echo "cluster $cluster exists already; this script only deletes what it made" >&2
   exit 1
 fi
