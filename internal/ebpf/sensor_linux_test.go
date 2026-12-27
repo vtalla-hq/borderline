@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -46,6 +47,22 @@ func TestMain(m *testing.M) {
 func act(what string) {
 	how, addr, _ := strings.Cut(what, " ")
 	switch how {
+	case "bench": // ADDR is a count; prints the nanoseconds each connect took
+		n, _ := strconv.Atoi(addr)
+		to := &syscall.SockaddrInet4{Port: 1, Addr: [4]byte{10, 96, 0, 10}}
+		var spent time.Duration
+		for range n {
+			fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, err)
+				os.Exit(1)
+			}
+			begun := time.Now()
+			_ = syscall.Connect(fd, to)
+			spent += time.Since(begun)
+			_ = syscall.Close(fd)
+		}
+		fmt.Print(float64(spent.Nanoseconds()) / float64(n))
 	case "tcp":
 		if c, err := net.DialTimeout("tcp", addr, time.Second); err == nil {
 			_ = c.Close()
@@ -141,8 +158,8 @@ func (n *node) pod(number int, namespace, app string) {
 	}
 }
 
-// app runs actions in a child process inside a cgroup.
-func (n *node) app(cgroup string, actions ...string) {
+// app runs actions in a child process inside a cgroup and returns what it printed.
+func (n *node) app(cgroup string, actions ...string) string {
 	n.t.Helper()
 	dir, err := os.Open(cgroup)
 	if err != nil {
@@ -152,9 +169,11 @@ func (n *node) app(cgroup string, actions ...string) {
 	cmd := exec.Command(os.Args[0], actions...)
 	cmd.Env = append(os.Environ(), appEnv+"=1")
 	cmd.SysProcAttr = &syscall.SysProcAttr{UseCgroupFD: true, CgroupFD: int(dir.Fd())}
-	if out, err := cmd.CombinedOutput(); err != nil {
+	out, err := cmd.CombinedOutput()
+	if err != nil {
 		n.t.Fatalf("%v: %v\n%s", actions, err, out)
 	}
+	return string(out)
 }
 
 type running struct {
@@ -292,31 +311,22 @@ func TestLostEventsAreCounted(t *testing.T) {
 }
 
 // BenchmarkConnect measures a refused TCP connection to a local address, which is nearly
-// all connect() cost.
+// all connect() cost. The app is a process of its own, as in a cluster.
 func BenchmarkConnect(b *testing.B) {
 	for _, on := range []bool{false, true} {
 		b.Run(fmt.Sprintf("sensor=%v", on), func(b *testing.B) {
 			n := newNode(b)
-			if on {
-				n.pod(31, "bank", "bench")
-			}
 			cgroup := n.cgroup(31)
 			if on {
+				n.pod(31, "bank", "bench")
 				n.sensor(0)
 			}
-			// Move this process into the pod for the measurement.
-			move := func(dir string) {
-				if err := os.WriteFile(filepath.Join(dir, "cgroup.procs"), fmt.Appendf(nil, "%d", os.Getpid()), 0); err != nil {
-					b.Fatal(err)
-				}
+			took, err := strconv.ParseFloat(n.app(cgroup, fmt.Sprintf("bench %d", b.N)), 64)
+			if err != nil {
+				b.Fatal(err)
 			}
-			move(cgroup)
-			defer move(n.root)
-			for b.Loop() {
-				if c, err := net.Dial("tcp", "203.0.113.9:1"); err == nil {
-					_ = c.Close()
-				}
-			}
+			b.ReportMetric(took, "ns/connect")
+			b.ReportMetric(0, "ns/op") // would include starting the process
 		})
 	}
 }
