@@ -88,7 +88,7 @@ jobs:
         working-directory: operator
         run: |
           go vet ./...
-          go test -race ./...
+          go test -race -count=1 ./... # cached results miss changes to the chart
           go mod tidy -diff
           go tool controller-gen object crd paths=./api/... output:crd:dir=../deploy/helm/borderline/crds
           git diff --exit-code . ../deploy/helm
@@ -139,5 +139,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      # The check runs the bank in its own namespaces without root, which Ubuntu 24.04 blocks.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: Every planted leak and lookalike really happens
         run: python3 demo/answerkey/verify/test_local.py

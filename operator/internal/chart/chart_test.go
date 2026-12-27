@@ -1,5 +1,6 @@
 // Package chart checks what the Helm chart grants. It lives in this module because the
 // Kubernetes types are already here.
+// Run it with -count=1: Go caches passes and does not notice changes to the chart.
 package chart
 
 import (
