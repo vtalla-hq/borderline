@@ -1,0 +1,38 @@
+# A throwaway database for kind clusters. Its data is gone when the pod is, and its
+# password is public, so never use it for anything else.
+apiVersion: v1
+kind: Secret
+metadata: { name: borderline-database }
+stringData:
+  url: postgres://borderline:borderline@borderline-dev-db:5432/borderline?sslmode=disable
+---
+apiVersion: v1
+kind: Service
+metadata: { name: borderline-dev-db }
+spec:
+  selector: { app: borderline-dev-db }
+  ports: [{ port: 5432 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: borderline-dev-db }
+spec:
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: borderline-dev-db } }
+  template:
+    metadata: { labels: { app: borderline-dev-db } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 70, fsGroup: 70, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: postgres
+          image: postgres:18.7-alpine3.25
+          env:
+            - { name: POSTGRES_USER, value: borderline }
+            - { name: POSTGRES_PASSWORD, value: borderline }
+            - { name: POSTGRES_DB, value: borderline }
+          readinessProbe:
+            exec: { command: [pg_isready, -q, -h, 127.0.0.1, -U, borderline] }
+            periodSeconds: 2
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+          securityContext: { allowPrivilegeEscalation: false, capabilities: { drop: [ALL] } }

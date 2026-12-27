@@ -1,0 +1,8 @@
+# Only Go source goes to the builder.
+*
+!go.mod
+!go.sum
+!cmd
+!gen
+!internal
+!operator
