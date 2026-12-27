@@ -1,0 +1,15 @@
+# Five fake customers use the demo bank. deploy/README.md has the steps before this one.
+apiVersion: borderline.vtalla-hq.github.io/v1alpha1
+kind: ResidencyTest
+metadata: { name: demo-bank }
+spec:
+  targetNamespace: northbank
+  people: 5
+  timeoutMinutes: 15
+  driver:
+    image: northbank/driver:dev
+    # The statement batch goes on after the driver has returned, so give it time.
+    command: [sh, -c, "python /app/driver.py && sleep 30"]
+    env:
+      - { name: WEB_URL, value: "http://web.northbank.svc:8080" }
+      - { name: RUN_BATCH, value: "true" }

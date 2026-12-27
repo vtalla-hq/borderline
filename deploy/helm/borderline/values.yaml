@@ -21,9 +21,10 @@ tlsSecrets:
   ebpf: borderline-ebpf-tls
 
 proxy:
-  # ConfigMap in the test namespace whose key ca.crt holds extra CAs for the vendors' side,
-  # for fake vendors with their own CA.
+  # ConfigMap in the test namespace with extra CAs for the vendors' side, for fake vendors
+  # with their own CA, and the key they are under.
   upstreamCAConfigMap: ""
+  upstreamCAKey: ca.crt
 
 ebpf:
   # Extra ranges inside the cluster. Only needed if the nodes don't list their pod ranges.

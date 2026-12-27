@@ -83,7 +83,7 @@ spec:
             {{- include "borderline.sensorArgs" . | nindent 12 }}
             - --listen=:3128
             {{- if .Values.proxy.upstreamCAConfigMap }}
-            - --upstream-ca=/etc/borderline/upstream/ca.crt
+            - --upstream-ca=/etc/borderline/upstream/{{ .Values.proxy.upstreamCAKey }}
             {{- end }}
           ports: [{ name: proxy, containerPort: 3128 }]
           readinessProbe:
