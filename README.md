@@ -35,7 +35,7 @@ A run needs a namespace that you have labelled yourself:
 kubectl label namespace bank-test borderline.vtalla-hq.github.io/test-namespace=true
 ```
 
-[docs/DEFEND.md](docs/DEFEND.md) answers 20 questions about the code. [docs/CONTRACT.md](docs/CONTRACT.md) has every flag, exit code and file format. See a [sample report](docs/examples/report.json) (synthetic).
+[docs/DEFEND.md](docs/DEFEND.md) answers 20 questions about the code, and [docs/decisions/](docs/decisions/) explains the main choices. [docs/CONTRACT.md](docs/CONTRACT.md) has every flag, exit code and file format. See a [sample report](docs/examples/report.json) (synthetic).
 
 ## How it works
 
