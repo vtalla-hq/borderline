@@ -426,7 +426,8 @@ func TestBrokenHTTPIsReported(t *testing.T) {
 			_, _ = io.WriteString(c, tt.send)
 			_, _ = io.Copy(io.Discard, c)
 			f.onlyUnreadable(t, notSupported, "not valid")
-			if n := len(f.collector.Captures()); n != tt.captures {
+			// Captures and unreadable items arrive separately, in any order.
+			if n := len(sensortest.Wait(t, f.collector.Captures, tt.captures)); n != tt.captures {
 				t.Errorf("%d captures, want %d", n, tt.captures)
 			}
 		})
