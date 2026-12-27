@@ -14,7 +14,7 @@ The operator turns a `ResidencyTest` into a Job that runs `borderline run`, one 
 
 ## Try it on kind
 
-`deploy/test-kind.sh` creates a cluster, runs the action four times against the app in `deploy/sample` (known leak, no baseline, new leak, unlabelled namespace), checks the exit codes and deletes the cluster.
+`deploy/test-kind.sh` creates a cluster, runs the action five times against the app in `deploy/sample` (known leak, no baseline, new leak, a namespace the chart was not set up for, label removed), checks the exit codes and deletes the cluster.
 
 To install into a kind cluster of your own, create the namespace, label it yourself, then:
 
