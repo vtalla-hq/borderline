@@ -28,39 +28,16 @@ Your app must send its traffic through `http://borderline-proxy:3128` (`HTTP_PRO
 
 ## The demo bank, with proxy and eBPF
 
-From the repository root, on Linux with cgroup v2 and docker, kind, kubectl, helm, jq and openssl:
+From the repository root, on Linux (or WSL) with cgroup v2 and docker, kind, kubectl, helm, jq and openssl:
 
-```bash
-cluster=borderline
-kind create cluster --name $cluster --image kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
-
-# 1. The bank and its fake vendors.
-demo/k8s/up.sh $cluster
-
-# 2. Borderline. The proxy trusts the vendors' CA; the vendors count as outside the cluster.
-deploy/install-kind.sh $cluster northbank \
-  --set proxy.upstreamCAConfigMap=vendor-ca --set proxy.upstreamCAKey=vendor-ca.crt \
-  --set 'ebpf.externalNamespaces={northbank-vendors}'
-
-# 3. The bank uses the proxy and trusts its CA. Repeat this step whenever the proxy restarts.
-dir=$(mktemp -d)
-kubectl get --raw /api/v1/namespaces/northbank/services/borderline-proxy:proxy/proxy/ca.crt >"$dir/proxy-ca.crt"
-kubectl -n northbank get configmap vendor-ca -o jsonpath='{.data.vendor-ca\.crt}' >"$dir/vendor-ca.crt"
-cat "$dir/vendor-ca.crt" "$dir/proxy-ca.crt" >"$dir/bundle.crt"
-kubectl -n northbank create configmap trust-bundle --from-file=ca.crt="$dir/bundle.crt" --dry-run=client -o yaml | kubectl apply -f -
-kubectl -n northbank create configmap egress-proxy --from-literal=HTTP_PROXY=http://borderline-proxy:3128 \
-  --from-literal=HTTPS_PROXY=http://borderline-proxy:3128 --dry-run=client -o yaml | kubectl apply -f -
-bank="web accounts payments support statements"
-kubectl -n northbank rollout restart deployment $bank
-for d in $bank; do kubectl -n northbank rollout status deployment $d --timeout=120s; done
-
-# 4. The test. Exit code 4 is expected: the bank leaks, and there is no baseline.
-TEST=deploy/sample/demo-bank.yaml REPORT=report.json deploy/action/run.sh
-
-kind delete cluster --name $cluster
+```
+make demo
 ```
 
-The full report is in `report.json`. Set `matcher: decoder` in the manifest once the decoder exists; until then the plain-text search is used, and compressed bodies show up as not read. To test again without rebuilding, repeat step 4.
+[demo.sh](demo.sh) creates a cluster, starts the fake bank, installs Borderline, prints the leaks and deletes the cluster. The full report is in `report.json`. To do it by hand, follow the script. Two things to know:
+
+- Repeat the step that makes the bank trust the proxy's CA whenever the proxy restarts.
+- Set `matcher: decoder` in `sample/demo-bank.yaml` once the decoder exists. Until then the plain-text search is used, and compressed bodies show up as not read.
 
 ## In GitHub Actions
 

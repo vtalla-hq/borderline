@@ -9,10 +9,14 @@ POSTGRES_IMAGE   := postgres:18.7-alpine3.25
 DB_CONTAINER := borderline-test-db
 DB_URL := postgres://borderline:borderline@127.0.0.1:55432/borderline?sslmode=disable
 
-.PHONY: build test test-db fuzz lint proto examples secrets tools proto-tools db-up db-down
+.PHONY: demo build test test-db fuzz lint proto examples secrets tools proto-tools db-up db-down
 
 build:
 	go build -o bin/borderline ./cmd/borderline
+
+# The fake bank leaking, on a throwaway local cluster. Needs kind, kubectl, helm, jq and openssl.
+demo:
+	deploy/demo.sh report.json
 
 # Without a database the storage and end-to-end tests are skipped. `make test-db` runs them all.
 test:

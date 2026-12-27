@@ -21,12 +21,19 @@ Working:
 
 ## Try it
 
-Needs Go 1.27, Docker and make.
+`make demo` creates a throwaway cluster on your computer, starts a fake bank that leaks on purpose, and prints what left. It needs Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. It took 2 minutes 15 seconds on the author's computer, with the images already built once. Part of the output, all of it made up:
+
+| Field | From | To | Left Quebec | Left Canada |
+|---|---|---|---|---|
+| street_address | support | ai.us-west-2.vendor.example | yes (confirmed) | yes (confirmed) |
+| account_number | web | hooks.ca-west-1.vendor.example | yes (confirmed) | no (confirmed) |
+| email | web | analytics.vendor.example | unknown | unknown |
+
+Without a cluster (Go 1.27):
 
 ```
 make build
-./bin/borderline people --count 2     # needs no cluster and no database
-make test-db                          # all tests, with a throwaway PostgreSQL
+./bin/borderline people --count 2
 ```
 
 A run needs a namespace that you have labelled yourself:
