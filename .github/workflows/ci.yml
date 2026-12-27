@@ -31,6 +31,8 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      # Chromium's sandbox needs user namespaces, which Ubuntu 24.04 keeps from normal users.
+      - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: go test -race ./...
         env:
           BORDERLINE_TEST_DATABASE_URL: postgres://borderline:borderline@127.0.0.1:5432/borderline?sslmode=disable
