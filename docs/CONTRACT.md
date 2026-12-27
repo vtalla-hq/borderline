@@ -73,7 +73,7 @@ borderline run --namespace bank-test --people 5 --people-out people.json \
 | `--summary-out` | empty | short JSON, under 4096 bytes. The operator passes `/dev/termination-log`. |
 | `--baseline`, `--check` | | same as `report` |
 
-`borderline report --run <id>` flags: `--database-url`, `--format json`, `--out` (default stdout), `--summary-out`, `--baseline <file>`, `--check`.
+`borderline report --run <id>` flags: `--database-url`, `--format json|html|pdf|baseline` (default `json`), `--out` (default stdout), `--summary-out`, `--baseline <file>`, `--check`. PDF needs an installed Chromium-based browser, or its path in `BORDERLINE_BROWSER`. HTML and PDF mask personal values; JSON keeps the raw excerpts. `baseline` writes the file that `--baseline` reads. An accepted leak stays accepted even if its destination later moves.
 
 `borderline people` flags: `--count 5`, `--run-id` (random if empty), `--out` (default stdout). It reads no traffic, so it needs neither the guard nor a database.
 
@@ -201,7 +201,7 @@ type Locator interface {
 }
 ```
 
-`ip` may be the zero `Addr`, and `host` may be empty. `internal/geo` provides `geo.New(...)`, returned from `newLocator` in `cmd/borderline/wire.go`. Until then `model.UnknownLocator` answers unknown to everything. The collector calls it once per destination and run, may do so from several goroutines, and gives it 5 seconds. An error is stored as unknown.
+`ip` may be the zero `Addr`, and `host` may be empty. `internal/geo` provides `geo.New(...)`, returned from `newLocator` in `cmd/borderline/wire.go`. `BORDERLINE_GEO_DB` and `BORDERLINE_ASN_DB` name optional `.mmdb` files, such as the free DB-IP Lite ones (CC BY 4.0, credited in the report). Without them only a hostname that names a region gets an answer. The collector calls it once per destination and run, may do so from several goroutines, and gives it 5 seconds. An error is stored as unknown.
 
 Leaving Quebec and leaving Canada are **separate facts with separate grades**. Ontario is outside Quebec and inside Canada.
 
