@@ -22,7 +22,9 @@ import (
 )
 
 const (
-	maxFrame = 65536 // set by the contract
+	// MaxFrame is the most body bytes sent in one message. The contract allows 65,536, but
+	// gRPC keeps every message above 32 KiB in a 1 MiB buffer, which adds up quickly.
+	MaxFrame = 32000
 	// The collector allows 256 streams per connection. Staying below leaves room for
 	// heartbeats and small reports.
 	maxCaptures = 200
@@ -303,7 +305,7 @@ func (c *Capture) send(ctx context.Context, start *pb.CaptureStart) error {
 // the rest of the body is skipped and the capture ends as truncated.
 func (c *Capture) Write(p []byte) {
 	for len(p) > 0 && c.truncated == "" && !c.ended {
-		n := min(len(p), maxFrame)
+		n := min(len(p), MaxFrame)
 		frame := append([]byte(nil), p[:n]...)
 		p = p[n:]
 		select {

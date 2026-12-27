@@ -371,7 +371,7 @@ func (e *exchange) end(detail string) {
 }
 
 func (e *exchange) Read(b []byte) (int, error) {
-	n, err := e.body.Read(b)
+	n, err := e.body.Read(b[:min(len(b), sensor.MaxFrame)]) // one frame, not one and a bit
 	e.begin("")
 	e.mu.Lock()
 	e.capture.Write(b[:n])
