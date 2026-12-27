@@ -71,12 +71,12 @@ still listed. They show where it went, not what was in it.
 
 **14. What can eBPF not see here?**
 Connections opened before the sensor started, raw sockets, and names inside DNS queries. HTTP/3 shows up only as a UDP connection.
-`deploy/README.md:91`
+`deploy/README.md:68`
 
 **15. Why does the sensor run as root?**
 Kubernetes gives added capabilities to root only. Everything except three capabilities is dropped, it isn't privileged, and its file system
 is read-only. No other part has extra rights, and a test checks that.
-`deploy/README.md:92`
+`deploy/README.md:69`
 
 ## Where it went
 
