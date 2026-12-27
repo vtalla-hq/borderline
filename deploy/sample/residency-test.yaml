@@ -1,0 +1,10 @@
+# Signs up fake customers. The Borderline image has wget, so no driver image is needed.
+apiVersion: borderline.vtalla-hq.github.io/v1alpha1
+kind: ResidencyTest
+metadata: { name: signup }
+spec:
+  targetNamespace: bank-test
+  people: 2
+  timeoutMinutes: 10
+  driver:
+    command: [sh, -c, 'wget -q -O- --post-file="$BORDERLINE_PEOPLE_FILE" http://signup.bank-test.svc/signup']

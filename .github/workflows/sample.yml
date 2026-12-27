@@ -1,0 +1,61 @@
+# Shows the action in use: a known leak passes, an unknown one fails.
+name: sample
+
+on:
+  pull_request:
+    paths: [action.yml, deploy/**, operator/**, cmd/**, internal/**, go.mod, .github/workflows/sample.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  residency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: sample
+          version: v0.33.0
+          node_image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+      - name: Start the app under test
+        run: |
+          kubectl apply -f deploy/sample/app.yaml
+          kubectl -n bank-test rollout status deployment/signup --timeout=180s
+          kubectl -n bank-test-vendors rollout status deployment/analytics --timeout=180s
+
+      # In another repository this is `uses: vtalla-hq/borderline@<commit>`.
+      - name: Test with the accepted leak in the baseline
+        uses: ./
+        with:
+          kind-cluster: sample
+          test-namespace: bank-test
+          test: deploy/sample/residency-test.yaml
+          baseline: deploy/sample/baseline.json
+
+      - name: Add a leak
+        run: |
+          kubectl -n bank-test set env deployment/signup LEAK_EMAIL=true
+          kubectl -n bank-test rollout status deployment/signup --timeout=180s
+      - name: Test again
+        id: again
+        continue-on-error: true
+        uses: ./
+        with:
+          test: deploy/sample/residency-test.yaml
+          baseline: deploy/sample/baseline.json
+          report: new-leak.json
+      - name: The new leak must have failed the step
+        run: test "$OUTCOME" = failure && test "$RESULT" = NewLeaks
+        env:
+          OUTCOME: ${{ steps.again.outcome }}
+          RESULT: ${{ steps.again.outputs.result }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: borderline-reports
+          path: |
+            borderline-report.json
+            new-leak.json

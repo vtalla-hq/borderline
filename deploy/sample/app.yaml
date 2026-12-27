@@ -1,0 +1,109 @@
+# A tiny app with one known leak: every signup sends the customer's postal code to a fake
+# vendor. LEAK_EMAIL=true adds another one, which is what a bad pull request looks like.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bank-test
+  labels:
+    borderline.vtalla-hq.github.io/test-namespace: "true"
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata: { name: bank-test-vendors, labels: { pod-security.kubernetes.io/enforce: restricted } }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: signup, namespace: bank-test }
+data:
+  app.py: |
+    import http.server, json, os, urllib.request
+
+    class Signup(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.answer(200)
+
+        def do_POST(self):
+            for p in json.loads(self.rfile.read(int(self.headers["Content-Length"])))["people"]:
+                event = {"event": "signup", "near": p["postal_code"]}
+                if os.getenv("LEAK_EMAIL") == "true":
+                    event["user"] = p["email"]
+                urllib.request.urlopen(os.environ["ANALYTICS_URL"], json.dumps(event).encode(), timeout=20).close()
+            self.answer(201)
+
+        def answer(self, code):
+            self.send_response(code)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    http.server.ThreadingHTTPServer(("", 8080), Signup).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: signup, namespace: bank-test }
+spec:
+  selector: { matchLabels: { app: signup } }
+  template:
+    metadata: { labels: { app: signup } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: app
+          image: python:3.14.11-alpine3.25
+          command: [python, -u, /app/app.py]
+          env:
+            - { name: ANALYTICS_URL, value: "http://analytics.bank-test-vendors.svc.cluster.local/collect" }
+            - { name: HTTP_PROXY, value: "http://borderline-proxy:3128" }
+            - { name: LEAK_EMAIL, value: "false" }
+          readinessProbe: { httpGet: { path: /, port: 8080 }, periodSeconds: 2 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 64Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: app, mountPath: /app, readOnly: true }]
+      volumes: [{ name: app, configMap: { name: signup } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: signup, namespace: bank-test }
+spec: { selector: { app: signup }, ports: [{ port: 80, targetPort: 8080 }] }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: vendor, namespace: bank-test-vendors }
+data:
+  vendor.py: |
+    import http.server
+
+    class Vendor(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(202)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+    http.server.ThreadingHTTPServer(("", 8080), Vendor).serve_forever()
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: analytics, namespace: bank-test-vendors }
+spec:
+  selector: { matchLabels: { app: analytics } }
+  template:
+    metadata: { labels: { app: analytics } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 65532, seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: vendor
+          image: python:3.14.11-alpine3.25
+          command: [python, -u, /app/vendor.py]
+          readinessProbe: { tcpSocket: { port: 8080 }, periodSeconds: 2 }
+          resources: { requests: { cpu: 10m, memory: 32Mi }, limits: { memory: 64Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: app, mountPath: /app, readOnly: true }]
+      volumes: [{ name: app, configMap: { name: vendor } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: analytics, namespace: bank-test-vendors }
+spec: { selector: { app: analytics }, ports: [{ port: 80, targetPort: 8080 }] }

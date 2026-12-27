@@ -1,0 +1,53 @@
+name: Borderline residency test
+description: Plants fake customers in an app running in a test cluster, and fails if their data reaches a place that is not in the baseline. For test systems you control only.
+inputs:
+  test:
+    description: Path of a ResidencyTest manifest. Its name and namespace are replaced.
+    required: true
+  baseline:
+    description: Path of a borderline.baseline/v1 file with accepted leaks. Without it every leak is new.
+    default: ""
+  allow-incomplete:
+    description: Set to true to pass when no new leak was seen but some traffic could not be checked.
+    default: "false"
+  report:
+    description: Where to write the report JSON. It holds excerpts of the test traffic.
+    default: borderline-report.json
+  kind-cluster:
+    description: Build Borderline from source and install it in this kind cluster before testing. Leave empty if the chart is already installed.
+    default: ""
+  test-namespace:
+    description: The labelled namespace under test. Needed with kind-cluster.
+    default: ""
+outputs:
+  result:
+    description: NoNewLeaks, NewLeaks, Incomplete, Refused or Error
+    value: ${{ steps.test.outputs.result }}
+  run-id:
+    description: Run ID, if a run started
+    value: ${{ steps.test.outputs.run-id }}
+  new-leaks:
+    description: Number of leaks that are not in the baseline
+    value: ${{ steps.test.outputs.new-leaks }}
+  report:
+    description: Path of the report, if there is one
+    value: ${{ steps.test.outputs.report }}
+runs:
+  using: composite
+  steps:
+    - name: Install Borderline
+      if: inputs.kind-cluster != ''
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/deploy/install-kind.sh" "$CLUSTER" "$TEST_NAMESPACE"'
+      env:
+        CLUSTER: ${{ inputs.kind-cluster }}
+        TEST_NAMESPACE: ${{ inputs.test-namespace }}
+    - name: Run the test
+      id: test
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/deploy/action/run.sh"'
+      env:
+        TEST: ${{ inputs.test }}
+        BASELINE: ${{ inputs.baseline }}
+        ALLOW_INCOMPLETE: ${{ inputs.allow-incomplete }}
+        REPORT: ${{ inputs.report }}
