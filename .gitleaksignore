@@ -1,2 +1,6 @@
 # tokenAlphabet, the letters used in fake email addresses. Not a key.
 fc1a30d7cddcd0bb12e532d14cff6e43a948b02c:internal/people/people.go:generic-api-key:224
+# A made-up key in the test that checks keys are masked.
+81700bc64bdac7b870a9d0f6b21d50f48d36581b:internal/report/redact_test.go:generic-api-key:23
+# A public Google Cloud hostname.
+3bfcd22e2eaff24b8a11ccbfff45ad46091a1854:internal/geo/hostname_test.go:generic-api-key:46
