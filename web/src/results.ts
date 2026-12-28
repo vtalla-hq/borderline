@@ -1,7 +1,6 @@
 /**
  * Demo bank benchmark scores from docs/RESULTS.md.
  * The bank, its customers and its vendors are fake.
- * When the nested decoder is scored, add the optional `decoder` object below.
  */
 export type MatcherScore = {
   label: string;
@@ -23,7 +22,6 @@ export type DemoBankResults = {
   customers: number;
   durationSeconds: number;
   plaintext: MatcherScore;
-  /** Fill in once `borderline run --matcher decoder` is scored on the fake demo bank. */
   decoder?: MatcherScore;
 };
 
@@ -44,5 +42,17 @@ export const DEMO_RESULTS: DemoBankResults = {
     droppedEvents: 0,
     runId: 'r000-bf569421',
     date: '2026-12-27',
+  },
+  decoder: {
+    label: 'Decoder',
+    found: 15,
+    unreadable: 5,
+    missed: 0,
+    falseAlarms: 0,
+    findings: 90,
+    captures: 155,
+    droppedEvents: 0,
+    runId: 'r000-d90c38db',
+    date: '2026-12-28',
   },
 };
