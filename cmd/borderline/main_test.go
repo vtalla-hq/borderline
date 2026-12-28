@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -81,6 +83,9 @@ func drive(mode string) error {
 	body := `{"message":"nothing personal"}`
 	if mode != "clean" {
 		body = fmt.Sprintf(`{"message":"branch near %s?"}`, file.People[0].PostalCode)
+	}
+	if mode == "nested" {
+		body = fmt.Sprintf(`{"payload":%q}`, base64.StdEncoding.EncodeToString([]byte(body)))
 	}
 	src := &pb.Source{Namespace: "bank-test", Workload: "support-bot", Pod: "support-bot-0", Ip: "10.0.0.5"}
 	stream, err := c.SendCapture(ctx)
@@ -215,6 +220,12 @@ func TestRunOutcomes(t *testing.T) {
 	code, r := e.run(t, "bypass", "--check")
 	if code != exitNewLeak || len(r.Unreadable) != 1 || len(r.IncompleteReasons) != 1 {
 		t.Errorf("bypass: exit %d, unreadable %+v", code, r.Unreadable)
+	}
+	if code, r := e.run(t, "nested", "--check"); code != exitOK || len(r.Findings) != 0 {
+		t.Errorf("nested, plain-text search: exit %d, findings %+v", code, r.Findings)
+	}
+	if code, r := e.run(t, "nested", "--check", "--matcher", "decoder"); code != exitNewLeak || len(r.Findings) != 1 || !slices.Equal(r.Findings[0].Evidence.Steps, []string{"base64"}) {
+		t.Errorf("nested, decoder: exit %d, findings %+v", code, r.Findings)
 	}
 	if code, r := e.run(t, "fail"); code != exitError || r.Run.Status != "failed" || r.Verdict != model.Incomplete {
 		t.Errorf("failed command: exit %d, %s, %s", code, r.Run.Status, r.Verdict)
