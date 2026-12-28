@@ -526,6 +526,9 @@ func TestDecoderMemoryIsBounded(t *testing.T) {
 	if n := len(m.memory.pieces); n != maxRemembered {
 		t.Errorf("%d pieces kept", n)
 	}
+	if n := len(m.memory.newest); n != maxRemembered {
+		t.Errorf("%d senders kept", n)
+	}
 	if res := send(0, value[7:]); len(res.Hits) != 0 {
 		t.Error("the oldest piece is still there")
 	}

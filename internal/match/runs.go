@@ -68,7 +68,6 @@ type handover struct {
 	at   int64 // offset in the layer
 	kind *runKind
 	out  [4]runDecoder
-	line int
 }
 
 const peek = 64
@@ -79,17 +78,14 @@ func (l *layer) decodeRuns(r *runner, limit int, last bool) {
 		if r.at >= next {
 			h := l.handed[i]
 			l.handed = slices.Delete(l.handed, i, i+1)
-			if r.mode == decoding { // from the start of the run, so nothing is missing
-				closeAll(h.out[:])
-				continue
-			}
-			r.mode, r.out, r.line = decoding, h.out, h.line
+			r.finish() // rarely, this layer was decoding the run too
+			r.mode, r.out = decoding, h.out
 		}
 		if r.mode == between {
-			for r.at < min(limit, next) && r.kind.value[l.win[r.at]] == notInRun {
+			for r.at < limit && r.kind.value[l.win[r.at]] == notInRun {
 				r.at++
 			}
-			if r.at < min(limit, next) && !l.startRun(r, next, last) {
+			if r.at == limit || !l.startRun(r, next, last) {
 				return
 			}
 			continue
@@ -97,9 +93,6 @@ func (l *layer) decodeRuns(r *runner, limit int, last bool) {
 		end, known := r.end(l.win, r.at, r.line, last)
 		if !known {
 			end = min(end, limit)
-		}
-		if next > r.at && next <= end {
-			end, known = next, false
 		}
 		if r.mode == duplicate {
 			if i := firstMark(l.undone[r.at:end]); i >= 0 {
@@ -110,7 +103,7 @@ func (l *layer) decodeRuns(r *runner, limit int, last bool) {
 		r.feed(l.win[r.at:end])
 		r.at = end
 		if known && r.mode == decoding && l.escaped(end) {
-			l.passed = append(l.passed, handover{l.base + int64(end), r.kind, r.out, r.line})
+			l.passed = append(l.passed, handover{l.base + int64(end), r.kind, r.out})
 			r.mode = between
 		} else if known {
 			r.finish()
@@ -214,13 +207,9 @@ func (l *layer) startRun(r *runner, next int, last bool) bool {
 }
 
 // startsInEscape reports whether the parent took the end of an escape for the start of this
-// run, or may have: in \nSGVsbG8 the n looks like base64. The quote in \"SGVsbG8 does not.
+// run: in \nSGVsbG8 the n looks like base64. The quote in \"SGVsbG8 does not.
 func (l *layer) startsInEscape(k *runKind, start int) bool {
-	if start == 0 || l.undone[start-1] == 0 {
-		return false
-	}
-	mark := l.undone[start-1]
-	return mark == '\\' || k.value[mark] != notInRun
+	return start > 0 && l.undone[start-1] != 0 && k.value[l.undone[start-1]] != notInRun
 }
 
 // escaped reports whether an escape starts at i that another layer undoes.
@@ -283,17 +272,13 @@ func (d *runDecoder) decode(k *runKind, p, out []byte) int {
 
 func (r *runner) finish() {
 	if r.mode == decoding {
-		closeAll(r.out[:r.kind.starts])
-	}
-	r.mode = between
-}
-
-func closeAll(out []runDecoder) {
-	for _, d := range out {
-		if d.to != nil {
-			d.to.close()
+		for i := range r.out[:r.kind.starts] {
+			if to := r.out[i].to; to != nil {
+				to.close()
+			}
 		}
 	}
+	r.mode = between
 }
 
 // readable reports whether the start of a run decodes to something that can't be chance.

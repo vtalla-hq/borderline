@@ -120,9 +120,6 @@ func (l *layer) write(p, undone []byte) {
 // close handles what is left and gives the layer back.
 func (l *layer) close() {
 	l.process(true)
-	for _, h := range append(l.handed, l.passed...) {
-		closeAll(h.out[:]) // a limit was hit
-	}
 	if l.parent != nil {
 		l.s.open--
 		l.s.free = append(l.s.free, l)

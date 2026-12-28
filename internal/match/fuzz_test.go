@@ -2,6 +2,7 @@ package match
 
 import (
 	"bytes"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -48,7 +49,8 @@ func FuzzDecoder(f *testing.F) {
 	// The smallest window makes even short bodies slide through it many times.
 	small := decoder(f, file.Markers()).(*Decoder)
 	small.window = 8 * small.look
-	value := file.People[0].Email
+	// Three people, so that one place where a value is found can't hide another where it is not.
+	inText, ends, starts := file.Markers()[:9], file.Markers()[9:18], file.Markers()[18:]
 	f.Add([]byte("before "), []byte(" after"), []byte{0, 1, 2})
 	f.Add([]byte{}, []byte{}, []byte{0, 1, 2, 0, 1, 2})
 	f.Add([]byte(`{"a":"b\n"}`), bytes.Repeat([]byte("%41+"), 400), []byte{3, 4, 5, 6, 7, 1})
@@ -63,8 +65,18 @@ func FuzzDecoder(f *testing.F) {
 			t.Skip()
 		}
 		clean := func(b []byte) string { return strings.ToValidUTF8(string(b), "?") }
-		// Spaces keep the value apart from digits or letters in the junk around it.
-		body := []byte(clean(before) + " " + value + " " + clean(after))
+		// Spaces keep the values apart from digits or letters in the junk around them.
+		text := clean(before) + " "
+		for _, m := range inText {
+			text += m.Value + " "
+		}
+		// In protobuf, what stands next to a value can be a digit too: the 2 in front of a
+		// field number 6, or a length of 48 to 57.
+		for i := range ends {
+			text += field(5, field(1, "is "+ends[i].Value)) + attribute("svc", "bank")
+			text += field(5, field(1, fmt.Sprintf("%-50s", starts[i].Value)))
+		}
+		body := []byte(text + " " + clean(after))
 		depth := 0
 		for _, l := range layers {
 			depth++
@@ -99,8 +111,10 @@ func FuzzDecoder(f *testing.F) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if !slices.ContainsFunc(res.Hits, func(h Hit) bool { return h.Marker.Value == value }) {
-				t.Errorf("%s: value lost under layers %v: %+v", name, layers, res)
+			for _, marker := range file.Markers() {
+				if !slices.ContainsFunc(res.Hits, func(h Hit) bool { return h.Marker.Value == marker.Value }) {
+					t.Errorf("%s: %s of %s lost under layers %v: %+v", name, marker.Field, marker.PersonID, layers, res)
+				}
 			}
 		}
 	})

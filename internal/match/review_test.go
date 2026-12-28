@@ -127,12 +127,13 @@ func TestDecoderDoesNotJoinUnrelatedText(t *testing.T) {
 		in            Input
 		first, second string
 	}{
-		"postal prefix and a random ID":   {body, `{"fsa":"` + p.PostalCode[:3] + `","n":1}`, `{"id":"` + strings.ReplaceAll(p.PostalCode, " ", "")[3:] + `xQb9"}`},
-		"postal prefix in a form":         {body, "fsa=" + p.PostalCode[:3] + "&n=1", "id=" + p.PostalCode[3:] + "&n=1"},
-		"numbers that make a SIN":         {body, `{"code":"` + sin[:3] + `"}`, `{"otp":"` + sin[3:] + `"}`},
-		"numbers that make a phone":       {body, "code=" + phone[:4] + "&a=1", "ref=" + phone[4:] + "&b=2"},
-		"lengths that make a SIN":         {length, sin[:4], sin[4:]},
-		"random tokens that make a value": {body, string(b64([]byte("xx" + p.PostalCode[:4]))), string(b64([]byte(p.PostalCode[4:] + "xxxx")))},
+		"postal prefix and a random ID":    {body, `{"fsa":"` + p.PostalCode[:3] + `","n":1}`, `{"id":"` + strings.ReplaceAll(p.PostalCode, " ", "")[3:] + `xQb9"}`},
+		"postal prefix in a form":          {body, "fsa=" + p.PostalCode[:3] + "&n=1", "id=" + p.PostalCode[3:] + "&n=1"},
+		"numbers that make a SIN":          {body, `{"code":"` + sin[:3] + `"}`, `{"otp":"` + sin[3:] + `"}`},
+		"numbers that make a phone":        {body, "code=" + phone[:4] + "&a=1", "ref=" + phone[4:] + "&b=2"},
+		"end of a body and a short number": {body, "ref " + phone[:6], `{"n":"` + phone[6:] + `"}`},
+		"lengths that make a SIN":          {length, sin[:4], sin[4:]},
+		"random tokens that make a value":  {body, string(b64([]byte("xx" + p.PostalCode[:4]))), string(b64([]byte(p.PostalCode[4:] + "xxxx")))},
 	} {
 		for _, order := range [][2]string{{tt.first, tt.second}, {tt.second, tt.first}} {
 			s := pairs{decoder(t, f.Markers()), tt.in}
@@ -191,6 +192,7 @@ func TestDecoderReadsHarmlessContentEncodings(t *testing.T) {
 	}{
 		{"aws-chunked", chunked(text), 1, false},
 		{"gzip,aws-chunked", chunked(gz(text)), 1, false},
+		{"x-gzip,aws-chunked", chunked(gz(text)), 1, false},
 		{"UTF-8", text, 1, false},
 		{"amz-1.0", text, 1, false},
 		{"utf-8, gzip", gz(text), 1, false},
@@ -217,6 +219,11 @@ func TestDecoderIsQuietAboutTokensThatLookLikeZlib(t *testing.T) {
 		if res := scanBytes(t, m, Input{Part: Body}, inJSON(b64(token))); len(res.Gaps) != 0 {
 			t.Fatalf("%q: %v", token, res.Gaps)
 		}
+	}
+	// Even a short text in damaged zlib is not a random token.
+	real := zl([]byte(`{"level":"info","message":"request done","path":"/v1/users","status":200}`))
+	if res := scanBytes(t, m, Input{Part: Body}, inJSON(b64(real[:len(real)-15]))); len(res.Gaps) != 1 {
+		t.Errorf("damaged zlib: %v", res.Gaps)
 	}
 }
 
@@ -277,7 +284,7 @@ func TestDecoderReadsBase64WithALateEscape(t *testing.T) {
 	for _, m := range []*Decoder{normal, small} {
 		// The base64 of percent-encoded text has a slash only where every third byte is a
 		// question mark. So write one of them as itself, at the place the test wants.
-		zipped := url.QueryEscape(string(gz(append(random(7, m.window), f.People[0].Email...))))
+		zipped := url.QueryEscape(string(gz(append(noise(2*m.window), f.People[0].Email...))))
 		zipped = strings.ReplaceAll(zipped, "~", "%7E")
 		for _, eighths := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 20} {
 			at := eighths * m.window / 8 / 4 * 3
@@ -297,6 +304,8 @@ func TestDecoderReadsBase64WithALateEscape(t *testing.T) {
 				res := scanBytes(t, m, Input{Part: Body}, body)
 				if len(res.Hits) != 1 || len(res.Gaps) != 0 {
 					t.Errorf("window %d, %s, escape after %d: hits %v, gaps %v", m.window, shape, bytes.IndexByte(plain, '/'), hitFields(res), res.Gaps)
+				} else if steps := []string{StepPercent, StepBase64, StepPercent, StepGzip}; shape == "form" && !slices.Equal(res.Hits[0].Steps, steps) {
+					t.Errorf("escape after %d: steps %q", bytes.IndexByte(plain, '/'), res.Hits[0].Steps)
 				}
 			}
 		}
@@ -367,5 +376,85 @@ func TestDecoderReportsCompressedBytesWrittenAsCharacters(t *testing.T) {
 		if res := scanBytes(t, m, Input{Part: Body}, []byte(body)); len(res.Gaps) != 0 {
 			t.Errorf("%s: %v", body, res.Gaps)
 		}
+	}
+}
+
+// Escapes in escapes, with JSON and percent mixed in every order, make a tree of layers that
+// are all open at the same time.
+func TestDecoderBoundsOpenLayers(t *testing.T) {
+	m := decoder(t, customers(t).Markers())
+	var words strings.Builder
+	for order := range 1 << MaxDepth {
+		word := "%41"
+		for level := range MaxDepth {
+			if order>>level&1 == 0 {
+				word = fmt.Sprintf(`\u%04x`, word[0]) + word[1:]
+			} else {
+				word = fmt.Sprintf("%%%02x", word[0]) + word[1:]
+			}
+		}
+		words.WriteString("a word " + word + " and more, ")
+	}
+	res := scanBytes(t, m, Input{Part: Body}, []byte(strings.Repeat(words.String(), 100)))
+	if !slices.ContainsFunc(res.Gaps, func(g Gap) bool { return strings.Contains(g.Detail, "open at once") }) {
+		t.Errorf("gaps %v", res.Gaps)
+	}
+}
+
+// Where a base64 run starts in the window must not matter to the two layers that decide
+// which of them decodes it.
+func TestDecoderReadsEscapedBase64AtAnyPlace(t *testing.T) {
+	f := customers(t)
+	m := decoder(t, f.Markers()).(*Decoder)
+	m.window = 8 * m.look
+	// The first escape is out of sight for a run at the end of a window, but close to its start.
+	var run []byte
+	for n := 400; ; n++ {
+		run = b64(zl(append(noise(n), f.People[0].Email...)))
+		if at := bytes.IndexByte(run, '/'); at > m.window/4-60 && at < m.window/4 {
+			break
+		}
+		if n == 5000 {
+			t.Fatal("no text with an escape there")
+		}
+	}
+	run = bytes.ReplaceAll(run, []byte("/"), []byte(`\/`))
+	for n := range 2 * m.window {
+		body := slices.Concat([]byte(`{"a":"\n`), bytes.Repeat([]byte("."), n), []byte(`","b":"`), run, []byte(`"}`))
+		if res := scanBytes(t, m, Input{Part: Body}, body); len(res.Hits) != 1 || len(res.Gaps) != 0 {
+			t.Fatalf("at %d: hits %v, gaps %v", n, hitFields(res), res.Gaps)
+		}
+	}
+}
+
+// Bytes such as \n turn up by chance in compressed data. Undoing them would only make every
+// upload be searched twice.
+func TestFirstEscapeIgnoresBinary(t *testing.T) {
+	m := decoder(t, customers(t).Markers()).(*Decoder)
+	for name, tt := range map[string]struct {
+		win  []byte
+		want bool
+	}{"binary": {random(1, 1<<20), false}, "text": {[]byte(`some text\nmore %41 text`), true}} {
+		l := &layer{s: &scan{d: m}, win: tt.win}
+		for _, sign := range []byte{'\\', '%'} {
+			if at := l.firstEscape(&unescaper{sign: sign}, 0); at >= 0 != tt.want {
+				t.Errorf("%s: %c found at %d", name, sign, at)
+			}
+		}
+	}
+}
+
+// Many halves in strings must leave room for the one at the end of the body.
+func TestDecoderKeepsRoomForTheEndOfTheBody(t *testing.T) {
+	f := customers(t)
+	acct := f.People[0].AccountNumber
+	s := pairs{decoder(t, f.Markers()), Input{Workload: "bank", Destination: "v.example", Part: Body}}
+	var many strings.Builder
+	for i := range 2 * maxPieces {
+		fmt.Fprintf(&many, `{"n":"%d %s"}`, i, acct[:5])
+	}
+	s.scan(t, "a", many.String()+" log: "+acct[:7])
+	if res := s.scan(t, "b", acct[7:]+" end"); len(res.Hits) != 1 {
+		t.Errorf("%+v", res)
 	}
 }
