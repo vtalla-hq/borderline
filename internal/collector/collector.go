@@ -141,7 +141,8 @@ func (s *Server) SendCapture(stream grpc.ClientStreamingServer[pb.SendCaptureReq
 		case "content-type":
 			bodyIn.ContentType = string(h.GetValue())
 		case "content-encoding":
-			bodyIn.ContentEncoding = string(h.GetValue())
+			// Several headers mean the same as one with a list, in the order they were applied.
+			bodyIn.ContentEncoding = strings.TrimPrefix(bodyIn.ContentEncoding+", "+string(h.GetValue()), ", ")
 		}
 	}
 

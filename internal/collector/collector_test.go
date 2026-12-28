@@ -231,7 +231,8 @@ func TestSensorDyingMidCaptureIsRecorded(t *testing.T) {
 func TestCompressedBodyIsUnreadableForPlaintext(t *testing.T) {
 	f := start(t, nil, model.UnknownLocator{})
 	s := f.start()
-	s.Headers = []*pb.Header{{Name: "content-encoding", Value: []byte("gzip")}}
+	// The encoding is only in the earlier of two headers.
+	s.Headers = []*pb.Header{{Name: "content-encoding", Value: []byte("gzip")}, {Name: "Content-Encoding", Value: []byte("identity")}}
 	if _, err := f.send(t, startFrame(s), bodyFrame("..."), endFrame(complete)); err != nil {
 		t.Fatal(err)
 	}
