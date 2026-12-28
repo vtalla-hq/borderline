@@ -91,8 +91,8 @@ Quebec's Law 25 is about data leaving Quebec. Data sent to Ontario has left Queb
 ## Proof, limits and hindsight
 
 **18. How good is it?**
-With the plain-text search it found 8 of 20 planted leaks, listed 5 more as unread, missed 7, and raised no false alarms. With the
-nested decoder: TODO-SCORE. That is one short run on the demo bank, so it isn't a rate for real apps. An earlier plain-text run said 9,
+The decoder found 15 of 20 planted leaks, listed the other 5 as unread, missed none, and raised no false alarms. A plain-text search
+found 8 and missed 7. Each is one short run on a demo bank built for the test, so it isn't a rate for real apps. An earlier plain-text run said 9,
 but one was luck: a message too short to be compressed, so the demo was fixed and rerun.
 `docs/RESULTS.md:5`
 

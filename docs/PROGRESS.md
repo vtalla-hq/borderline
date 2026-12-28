@@ -2,14 +2,14 @@
 
 For whoever takes over: read this, then `git log`, and trust only what you re-run.
 
-**Rule while the decoder is built or reviewed: nobody opens `demo/`, above all `demo/answerkey`.** The head scores the committed, reviewed decoder once. No tuning afterwards.
+The decoder was scored once on 2026-12-28. **It must not be tuned to the answer key afterwards.** While it was built and reviewed, nobody was to open `demo/`.
 
 | Step | State |
 |---|---|
 | C1 build the decoder (`internal/match`) | done, `2b54797` |
-| C1 review by a new agent, then fixes and a re-check | in progress |
-| C1 score once against the plain-text search (8 of 20) | waits for the review |
-| Site (`web/`) | reviewed and fixed; waits for the score |
+| C1 review by a new agent, then fixes and a re-check | done after three rounds, `5d861e3` |
+| C1 score once against the plain-text search (8 of 20) | done: 15 of 20 |
+| Site (`web/`) | score filled in; checks and push next |
 | P1 release check | waits |
 
 ## Log
@@ -38,3 +38,5 @@ For whoever takes over: read this, then `git log`, and trust only what you re-ru
 - 2026-12-28: Neon wrote the decoder walkthrough and updated DEFEND, CONTRACT and `deploy/README.md` (`6f494be`, `513fd32`, `c2073d0`); the head read them against the code and corrected one sentence. History scan at `a4095c1`: gitleaks clean, no personal data, noreply author on every commit; repeat it after the last commit. Left for the score: `TODO-SCORE` in DEFEND question 18, README, RESULTS, `web/src/results.ts`. Check the line links again if `internal/match` changes.
 - 2026-12-28: re-check verdict "not ready" for one bug: base64 with CRLF line breaks was cut when a window ended between the two characters. Up to 20% of 278 KB mail bodies lost their value, always with a gap; 27 of 20,400 uncompressed ones aimed at the edge, without one. Fixed as the re-checker proposed, with a test at every offset. A formula such as `x^2` no longer counts as zlib. Two kinds of false gap (exactly 8 layers; zlib in base64 stored inside gzip) and the slower joins for a busy sender are documented, not fixed. For a 12 KB log request the head measured on average 9.6 ms with 180 markers and 78.5 ms with 1,260, against 1 to 2 ms with no sender.
 - After the fixes: race suite 317 pass, 0 skipped, 123 s; other packages and lint clean; the re-checker's own tests rerun by the head. Final 5-minute fuzz running. This was the third and last round. Next: the single scoring run.
+- 2026-12-28: final 5-minute fuzz clean (949,180 runs). The re-checker's CRLF test, rerun by the head: 0 lost, 0 false gaps. **Scored once**: `deploy/demo.sh` from a clean clone of `a189f45`, run r000-d90c38db, 155 captures, 0 dropped, then `python3 demo/answerkey/score.py report.json`: found 15 of 20, seen but not read 5, missed 0, false alarms 0 in 90 findings. The bank, vendors, driver and scorer are unchanged since the baseline run at `874749e`. The report's sha256 starts `0896968b9111`; it is in WSL at `~/borderline-score/report.json`.
+- Next: site checks with the real score, a second look by a new agent, push, CI, live page, fresh-clone test, last history scan.

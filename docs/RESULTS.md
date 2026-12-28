@@ -2,26 +2,48 @@
 
 Every number here comes from a script in this repository. The bank, its customers and its vendors are fake.
 
-## Leaks found in the demo bank, plain-text search
+## Leaks found in the demo bank
 
-The demo bank has 20 planted leaks and 20 harmless lookalikes. The people writing the detector may not look at the list.
+The demo bank has 20 planted leaks and 20 harmless lookalikes. The agents that wrote and reviewed the detector were told not to open the list, and each reported that it hadn't.
 
-| | Leaks |
-|---|---|
-| Found, with the right service, vendor, field and request | **8 of 20** |
-| Seen as traffic that could not be read | 5 |
-| Missed without a word about that request | 7 |
-| False alarms, in 45 findings | 0 |
+| | Plain-text search | Decoder |
+|---|---|---|
+| Found, with the right service, vendor, field and request | 8 of 20 | **15 of 20** |
+| Seen as traffic that could not be read | 5 | 5 |
+| Missed without a word about that request | 7 | **0** |
+| False alarms | 0 in 45 findings | 0 in 90 findings |
+| Run | r000-bf569421 | r000-d90c38db |
+| Captures, dropped events | 155, 0 | 155, 0 |
+| Commit | 874749e | a189f45 |
+| Date | 2026-12-27 | 2026-12-28 |
 
-- Of the 20, a proxy can read 16. The other 4 skip it or refuse it. They are among the 5 seen, and Borderline can't say what was in them.
-- The search used here only finds values sent as they are. The nested decoder isn't built yet, so this is the score it has to beat.
-- The 7 misses are why "no leaks observed" is never shown as "safe". The report does say that this run used the plain-text search.
-- One run of about 45 seconds with 5 fake customers, on one node. It says nothing about real applications.
+What the decoder didn't find:
 
-How: the steps in [deploy/README.md](../deploy/README.md#the-demo-bank-with-proxy-and-ebpf), then `python3 demo/answerkey/score.py report.json`.
-Machine: Windows 11 laptop with 16 GB of memory, WSL2 Ubuntu, kind with Kubernetes 1.37.0. Date: 2026-12-27. Commit: 874749e. Run: r000-bf569421, 155 captures, 0 dropped events.
+- Four leaks skip the proxy or refuse it, so nobody can search them. They are listed as connections that bypassed the proxy.
+- One is a zip file, which the decoder doesn't open. It is listed as not decoded.
 
-**An earlier run the same day found 9 and doesn't count.** One gzipped message was so short that gzip had stored it uncompressed, so a plain search could read it. The demo now sends a longer one. The scorer was also corrected after that run: it now checks the request too, and it counts a refused TLS connection as seen.
+How far to trust this:
+
+- Each column is one run of under a minute with 5 fake customers, on one node. It says nothing about real applications.
+- The bank was built for this test, by the same kind of AI agents that built the decoder. An app written by someone else would be harder.
+- The decoder went through three review rounds and was scored once, after the last fix. It has not been changed since. The bank, its vendors, its driver and the scorer were the same in both runs.
+- The verdict of both runs is "leaks found" with an incomplete picture. "No leaks observed" would still not mean safe.
+
+How: `make demo`, then `python3 demo/answerkey/score.py report.json`. For the plain-text column, set `matcher: plaintext` in `deploy/sample/demo-bank.yaml`.
+Machine: Windows 11 laptop with 16 GB of memory, WSL2 Ubuntu, kind with Kubernetes 1.37.0.
+
+**An earlier plain-text run on 2026-12-27 found 9 and doesn't count.** One gzipped message was so short that gzip had stored it uncompressed, so a plain search could read it. The demo now sends a longer one. The scorer was also corrected after that run: it now checks the request too, and it counts a refused TLS connection as seen.
+
+## Checks of the decoder
+
+On commit 5d861e3, 2026-12-28, same machine, Go 1.27, 4 threads.
+
+| Check | Command | Result |
+|---|---|---|
+| Tests with the race detector | `go test -race -count=1 -v ./internal/match` | 317 passed, none skipped, 123 s |
+| Fuzzing | `go test ./internal/match -run '^$' -fuzz '^FuzzDecoder$' -fuzztime 5m -parallel 4 -fuzzminimizetime 5x` | 949,180 runs, no failure |
+
+An earlier 5-minute run failed. That failure and the bugs found in the reviews were fixed before the score; [PROGRESS.md](PROGRESS.md) lists them.
 
 ## Cost of the sensors
 
