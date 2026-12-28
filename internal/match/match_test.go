@@ -21,8 +21,8 @@ import (
 	"github.com/vtalla-hq/borderline/internal/people"
 )
 
-// The contract test suite. Cases marked `nested` need the decoder and are skipped until
-// NewDecoder exists. Everything else must pass for both matchers.
+// The contract test suite. Cases marked `nested` need the decoder. Everything else must
+// pass for both matchers.
 
 func customers(t testing.TB) people.File {
 	t.Helper()
@@ -36,9 +36,6 @@ func customers(t testing.TB) people.File {
 func decoder(t testing.TB, markers []people.Marker) Matcher {
 	t.Helper()
 	m, err := NewDecoder(markers)
-	if errors.Is(err, ErrNotImplemented) {
-		t.Skip("OWNER BUILDS: the decoder does not exist yet, see docs/OWNER_TASK.md")
-	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,7 +118,7 @@ func cases(f people.File) []matchCase {
 		{name: "two gzip members", nested: true, in: Input{Part: Body, ContentEncoding: "gzip"}, body: append(gz([]byte("batch 1\n")), gz(record)...), want: recordWants, steps: []string{StepGzip}},
 		{name: "zlib in base64", nested: true, in: body, body: inJSON(b64(zl(record))), want: recordWants, steps: []string{StepBase64, StepZlib}},
 		{name: "hex in JSON", nested: true, in: body, body: inJSON(hx(record)), want: recordWants, steps: []string{StepHex}},
-		{name: "gzip in base64 in JSON in gzip", nested: true, in: Input{Part: Body, ContentEncoding: "gzip"}, body: gz(inJSON(b64(gz(record)))), want: recordWants, steps: []string{StepGzip, StepBase64, StepGzip}},
+		{name: "gzip in base64 in JSON in gzip", nested: true, in: Input{Part: Body, ContentEncoding: "gzip"}, body: gz(append([]byte(strings.Repeat("synthetic record ", 20)), inJSON(b64(gz(record)))...)), want: recordWants, steps: []string{StepGzip, StepBase64, StepGzip}},
 		{name: "JSON unicode escapes", nested: true, in: body, body: []byte(`{"to":"` + strings.ReplaceAll(p.Email, "@", `\u0040`) + `"}`), want: []want{{"p01", people.Email}}},
 		{name: "JSON inside a JSON string", nested: true, in: body, body: inJSON([]byte(`{"to":"` + strings.ReplaceAll(p.Email, "@", `\u0040`) + `"}`)), want: []want{{"p01", people.Email}}},
 		{name: "percent-encoded URL", nested: true, in: Input{Part: URL}, body: []byte("https://collect.example/p?e=" + url.QueryEscape(p.Email) + "&z=" + url.PathEscape(p.PostalCode)), want: []want{{"p01", people.Email}, {"p01", people.PostalCode}}, steps: []string{StepPercent}},
@@ -420,7 +417,9 @@ func TestNew(t *testing.T) {
 	if _, err := New("grep", nil); err == nil {
 		t.Error("unknown name accepted")
 	}
-	if m, err := New(PlaintextName, nil); err != nil || m == nil {
-		t.Errorf("plaintext: %v", err)
+	for _, name := range []string{PlaintextName, DecoderName} {
+		if m, err := New(name, nil); err != nil || m == nil {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

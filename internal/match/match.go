@@ -3,7 +3,6 @@ package match
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 
@@ -100,9 +99,6 @@ const (
 	PlaintextName = "plaintext"
 	DecoderName   = "decoder"
 )
-
-// ErrNotImplemented is returned for the decoder until the project owner has built it.
-var ErrNotImplemented = errors.New("the decoder is not built yet; see docs/OWNER_TASK.md, or use --matcher plaintext")
 
 // New returns the named matcher, looking for the given markers.
 func New(name string, markers []people.Marker) (Matcher, error) {

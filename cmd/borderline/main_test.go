@@ -260,12 +260,11 @@ func TestRunRefusesWithoutACluster(t *testing.T) {
 	}
 }
 
-func TestRunSaysTheDecoderIsMissing(t *testing.T) {
+// Without a database a run stops at opening it, which comes after making the matcher.
+func TestRunAcceptsTheDecoder(t *testing.T) {
+	t.Setenv("BORDERLINE_DATABASE_URL", "")
 	code, _, stderr := borderline(t, labelled, "run", "--namespace", "bank-test", "--matcher", "decoder")
-	if strings.Contains(stderr, "BORDERLINE_DATABASE_URL") {
-		t.Skip("the decoder exists now, so this test can go")
-	}
-	if code != exitError || !strings.Contains(stderr, "OWNER_TASK.md") {
+	if code != exitUsage || !strings.Contains(stderr, "BORDERLINE_DATABASE_URL") {
 		t.Errorf("exit %d, %q", code, stderr)
 	}
 }
