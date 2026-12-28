@@ -93,7 +93,7 @@ for len(f.src) == 0 {
     }
 }
 ```
-([internal/match/inflate.go:244](../internal/match/inflate.go#L244)). Both sides run on the same goroutine, so no lock is needed and `scan.stop()` cleanly ends any paused coroutine on error or cancellation ([internal/match/decoder.go:162](../internal/match/decoder.go#L162)). `inflater` implements `ReadByte` ([internal/match/inflate.go:266](../internal/match/inflate.go#L266)) and sets `d.gzip.Multistream(false)` ([internal/match/inflate.go:331](../internal/match/inflate.go#L331)) so gzip never reads past its own member into trailing text, while the loop still handles back-to-back gzip members. Finished coroutines return to `s.idle` for reuse ([internal/match/inflate.go:232](../internal/match/inflate.go#L232)).
+([internal/match/inflate.go:244](../internal/match/inflate.go#L244)). The two sides take turns and never run at the same time, so no lock is needed, and `scan.stop()` cleanly ends any paused coroutine on error or cancellation ([internal/match/decoder.go:162](../internal/match/decoder.go#L162)). `inflater` implements `ReadByte` ([internal/match/inflate.go:266](../internal/match/inflate.go#L266)) and sets `d.gzip.Multistream(false)` ([internal/match/inflate.go:331](../internal/match/inflate.go#L331)) so gzip never reads past its own member into trailing text, while the loop still handles back-to-back gzip members. Finished coroutines return to `s.idle` for reuse ([internal/match/inflate.go:232](../internal/match/inflate.go#L232)).
 
 ### Stopping gzip bombs and floods of small tricks
 Four limits bound one `Scan` regardless of nesting:
