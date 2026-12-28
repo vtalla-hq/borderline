@@ -65,7 +65,7 @@ func (d *Decoder) Scan(ctx context.Context, in Input) (Result, error) {
 	root.reset()
 	if in.Part == Body {
 		for enc := range strings.SplitSeq(strings.ToLower(in.ContentEncoding), ",") {
-			if enc = strings.TrimSpace(enc); enc != "" && enc != "identity" {
+			if enc = strings.TrimSpace(enc); enc != "" && !slices.Contains(asIs, enc) {
 				root.declared = append(root.declared, enc)
 			}
 		}

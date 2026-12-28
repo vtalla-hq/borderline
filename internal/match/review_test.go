@@ -3,6 +3,9 @@ package match
 import (
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
+	"math/rand/v2"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +14,17 @@ import (
 )
 
 // Tests for what two reviews and a long fuzz run found.
+
+func form(b []byte) []byte { return []byte("a=1&data=" + url.QueryEscape(string(b))) }
+
+func random(seed uint64, n int) []byte {
+	b := make([]byte, n)
+	r := rand.New(rand.NewPCG(seed, 1))
+	for i := range b {
+		b[i] = byte(r.Uint32())
+	}
+	return b
+}
 
 // field is a protobuf field that holds a string or a message.
 func field(number int, content string) string {
@@ -84,6 +98,131 @@ func TestDecoderIgnoresDigitsInsideHexIDs(t *testing.T) {
 	} {
 		if res := scanBytes(t, m, Input{Part: Body}, []byte(body)); len(res.Hits) != want {
 			t.Errorf("%q: %d hits, want %d", body, len(res.Hits), want)
+		}
+	}
+}
+
+func TestDecoderReadsHarmlessContentEncodings(t *testing.T) {
+	f := customers(t)
+	m := decoder(t, f.Markers())
+	text := []byte(strings.Repeat("synthetic record ", 20) + f.People[0].Email)
+	chunked := func(b []byte) []byte {
+		return fmt.Appendf(nil, "%x\r\n%s\r\n0\r\nx-amz-checksum-crc32:AAAAAA==\r\n\r\n", len(b), b)
+	}
+	for _, tt := range []struct {
+		encoding string
+		body     []byte
+		hits     int
+		gap      bool
+	}{
+		{"aws-chunked", chunked(text), 1, false},
+		{"gzip,aws-chunked", chunked(gz(text)), 1, false},
+		{"UTF-8", text, 1, false},
+		{"amz-1.0", text, 1, false},
+		{"utf-8, gzip", gz(text), 1, false},
+		{"br,aws-chunked", chunked([]byte("whatever")), 0, true}, // the chunks can be read, what is in them can't
+		{"compress", []byte("whatever"), 0, true},
+	} {
+		res := scanBytes(t, m, Input{Part: Body, ContentEncoding: tt.encoding}, tt.body)
+		if len(res.Hits) != tt.hits || len(res.Gaps) > 0 != tt.gap {
+			t.Errorf("%s: %+v", tt.encoding, res)
+		}
+	}
+}
+
+// One in about 135,000 random tokens starts like zlib and even decompresses a little.
+func TestDecoderIsQuietAboutTokensThatLookLikeZlib(t *testing.T) {
+	m := decoder(t, customers(t).Markers())
+	r := rand.New(rand.NewPCG(1, 1))
+	token := []byte("x\x9c")
+	for range 20_000 {
+		token = append(token[:2], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+		for i := 2; i < len(token); i++ {
+			token[i] = byte(r.Uint32())
+		}
+		if res := scanBytes(t, m, Input{Part: Body}, inJSON(b64(token))); len(res.Gaps) != 0 {
+			t.Fatalf("%q: %v", token, res.Gaps)
+		}
+	}
+}
+
+func TestDecoderReadsPartHeadersAcrossWindows(t *testing.T) {
+	m := decoder(t, customers(t).Markers())
+	in := Input{Part: Body, ContentType: "multipart/form-data; boundary=XyZ"}
+	for n := minWindow - 150; n < minWindow+10; n++ {
+		before := "--XyZ\r\n\r\n" + strings.Repeat(".", n) + "\r\n"
+		if res := scanBytes(t, m, in, append([]byte(before), part("Content-Transfer-Encoding: binary\r\n", []byte("hello"))...)); len(res.Gaps) != 0 {
+			t.Fatalf("at %d: %v", n, res.Gaps)
+		}
+		if res := scanBytes(t, m, in, append([]byte(before), part("Content-Encoding: br, gzip\r\n", []byte("hello"))...)); len(res.Gaps) != 1 {
+			t.Fatalf("at %d: brotli not reported", n)
+		}
+	}
+}
+
+func TestDecoderGzipMarkNeedsAMethod(t *testing.T) {
+	m := decoder(t, customers(t).Markers())
+	for body, gaps := range map[string]int{
+		"\x1f\x8b\x00\x00\x01\x02 something else": 0,
+		"\x1f\x8b\x08\x00\x01\x02 cut":            1,
+		"\x1f\x8b\x08":                            1,
+	} {
+		if res := scanBytes(t, m, Input{Part: Body}, []byte(body)); len(res.Gaps) != gaps {
+			t.Errorf("%q: %v", body, res.Gaps)
+		}
+	}
+	if res := scanBytes(t, m, Input{Part: Body, ContentEncoding: "gzip"}, []byte("\x1f\x8b\x00\x00\x01\x02")); len(res.Gaps) != 1 {
+		t.Errorf("declared: %v", res.Gaps)
+	}
+}
+
+// Compressed bytes that became characters can't be undone here, but they must not pass as clean.
+func TestDecoderReportsCompressedBytesWrittenAsCharacters(t *testing.T) {
+	m := decoder(t, customers(t).Markers())
+	characters := func(b []byte) string {
+		r := make([]rune, len(b))
+		for i, c := range b {
+			r[i] = rune(c)
+		}
+		return string(r)
+	}
+	inString := func(s string) string { b, _ := json.Marshal(map[string]string{"data": s}); return string(b) }
+	ascii := func(s string) string { // as Python's json.dumps writes it
+		var b strings.Builder
+		for _, r := range s {
+			if r < ' ' || r > '~' {
+				fmt.Fprintf(&b, `\u%04x`, r)
+			} else {
+				b.WriteRune(r)
+			}
+		}
+		return `{"data":"` + b.String() + `"}`
+	}
+	text := []byte(`{"some":"text"}` + string(noise(400)))
+	best := []byte{0x78, 0xda}
+	for name, body := range map[string]string{
+		"gzip":                     inString(characters(gz(text))),
+		"gzip, all ASCII":          ascii(characters(gz(text))),
+		"gzip, bad UTF-8 replaced": inString(string(gz(text))),
+		"gzip as a whole body":     characters(gz(text)),
+		"zlib":                     inString(characters(zl(text))),
+		"zlib, all ASCII":          ascii(characters(zl(text))),
+		"zlib, best compression":   inString(characters(append(best, zl(text)[2:]...))),
+		"zlib, bad UTF-8 replaced": inString(string(zl(text))),
+		"zstd":                     inString(characters([]byte("\x28\xb5\x2f\xfd\x04\x00whatever"))),
+	} {
+		if res := scanBytes(t, m, Input{Part: Body}, []byte(body)); !slices.Equal(gapReasons(res), []GapReason{GapNotDecoded}) {
+			t.Errorf("%s: gaps %v", name, res.Gaps)
+		}
+	}
+	for _, body := range []string{
+		`{"q":"x^2 + y^2","r":"x\u0001","name":"x\u00dan\u00e9"}`,
+		`{"name":"xÚnico día é mañana, señor çà et là où ça"}`,
+		`{"name":"x^日本語日本語日本語"}`,
+		inString("x^2\n\tx\x01\x02 and so on, in plain ASCII and with a é"),
+	} {
+		if res := scanBytes(t, m, Input{Part: Body}, []byte(body)); len(res.Gaps) != 0 {
+			t.Errorf("%s: %v", body, res.Gaps)
 		}
 	}
 }

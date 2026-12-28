@@ -8,16 +8,22 @@ import (
 	"errors"
 	"io"
 	"iter"
+	"regexp"
+	"slices"
 	"sync"
+	"unicode"
+	"unicode/utf8"
 )
 
 const (
 	// openCost is charged against MaxDecodedBytes for each gzip member or zlib stream.
 	// Otherwise a bomb full of empty ones would cost time without ever reaching the limit.
 	openCost = 256
-	// zlibProof is how much must come out before something is called zlib. Its two-byte
-	// header is no proof, and random bytes can decode to a few bytes before they fail.
-	zlibProof = 16
+	// zlibProof is how much must come out before something is called zlib, unless it starts
+	// as text. The two-byte header is no proof: of random bytes behind one, 1 in 80 decompress
+	// to 32 bytes before they fail, and 1 in 1,300 to 32 bytes of text. But that is the same
+	// few characters over and over, so the text must have ten different ones.
+	zlibProof = 1024
 )
 
 var (
@@ -31,6 +37,9 @@ var (
 		{"BZh41AY&SY", "bzip2"}, {"BZh51AY&SY", "bzip2"}, {"BZh61AY&SY", "bzip2"},
 		{"BZh71AY&SY", "bzip2"}, {"BZh81AY&SY", "bzip2"}, {"BZh91AY&SY", "bzip2"},
 	}
+	// Encodings that leave the content readable, and base64, which is found by itself.
+	asIs = []string{"identity", "none", "7bit", "8bit", "binary", "utf-8", "utf8", "amz-1.0", "base64"}
+
 	mayBeMagic = [256]bool{0x1f: true, 'x': true, 0x28: true, 0xfd: true, 0x04: true, 'P': true, '%': true, 'B': true}
 )
 
@@ -84,6 +93,11 @@ func (l *layer) undoDeclared() {
 		l.open(StepGzip, true, rest)
 	case "deflate":
 		l.open(StepZlib, true, rest)
+	case "aws-chunked":
+		// Uploads to S3: the content in pieces, with a line before each. Gzip in it is found
+		// by its header.
+		l.declared = slices.DeleteFunc(rest, func(e string) bool { return e == "gzip" || e == "x-gzip" })
+		l.undoDeclared()
 	default:
 		l.s.gap(l, GapNotDecoded, "content encoding "+enc[:min(len(enc), 40)]+", which this matcher cannot read")
 	}
@@ -95,10 +109,12 @@ func (l *layer) openAt(i int) bool {
 	start := l.base == 0 && i == 0
 	body := start && l.parent == nil && l.s.in.Part == Body
 	switch {
-	case body && bytes.HasPrefix(b, gzipMagic[:2]), start && bytes.HasPrefix(b, gzipMagic), gzipHeader(b):
+	case body && bytes.Equal(b, gzipMagic[:2]), start && bytes.HasPrefix(b, gzipMagic), gzipHeader(b):
 		return l.open(StepGzip, true, nil)
 	case !start && (i == 0 || l.win[i-1] != '=' && l.win[i-1] != '"' && l.win[i-1] != '\n'):
 		return false // the marks below are too short to trust just anywhere
+	case l.asCharacters(b[:min(len(b), l.s.d.look)]):
+		return false
 	case len(b) >= 2 && b[0] == 'x' && (b[1] == 0x01 || b[1] == 0x5e || b[1] == 0x9c || b[1] == 0xda):
 		return l.open(StepZlib, body && b[1] != '^', nil)
 	}
@@ -108,6 +124,51 @@ func (l *layer) openAt(i int) bool {
 		}
 	}
 	return false
+}
+
+var escapedControl = regexp.MustCompile(`^\\u00[0189]`)
+
+// asCharacters reports compressed bytes that were put in a text one character a byte, such as
+// "\u001f\u008b". A byte that is not UTF-8 may have become U+FFFD, and then nobody can undo it.
+func (l *layer) asCharacters(b []byte) bool {
+	if len(b) < 2 || b[1] < utf8.RuneSelf && b[1] != 1 && b[1] != '^' {
+		return false
+	}
+	var raw []byte
+	odd := 0 // control characters and U+FFFD: a quarter of all compressed bytes, and rare in text
+	for len(b) > 0 && utf8.FullRune(b) {
+		r, n := utf8.DecodeRune(b)
+		if r == utf8.RuneError && n == 1 {
+			return false // not text at all
+		}
+		if r > 0xff && r != utf8.RuneError {
+			break
+		}
+		if len(raw) > 1 && (unicode.IsControl(r) || r == utf8.RuneError || escapedControl.Match(b)) {
+			odd++
+		}
+		if r == utf8.RuneError {
+			r = 0xff
+			if len(raw) == 1 {
+				r = 0x8b
+			}
+		}
+		raw = append(raw, byte(r)) //nolint:gosec // at most 0xff
+		b = b[n:]
+	}
+	name := ""
+	switch {
+	case gzipHeader(raw):
+		name = "gzip"
+	case raw[0] == 'x' && len(raw) > 1 && odd > 2 && (raw[1] == 0x01 || raw[1] == '^' || raw[1] == 0x8b || raw[1] == 0x9c || raw[1] == 0xda):
+		name = "zlib"
+	case bytes.HasPrefix(raw, []byte(unreadable[0].magic)):
+		name = unreadable[0].name
+	default:
+		return false
+	}
+	l.s.gap(l, GapNotDecoded, name+" data written as characters, which this matcher cannot read")
+	return true
 }
 
 // gzipHeader checks every fixed bit of a gzip header, so that random bytes hardly ever pass.
@@ -129,6 +190,7 @@ type inflater struct {
 	src   []byte
 	eof   bool
 	out   int64
+	head  [32]byte // of out
 	yield func(struct{}) bool
 	next  func() (struct{}, bool)
 	stop  func()
@@ -204,10 +266,20 @@ func (f *inflater) run() {
 	if errors.Is(err, errStopped) {
 		return
 	}
-	if err != nil && (f.sure || f.out >= zlibProof) {
+	if err != nil && (f.sure || f.out >= zlibProof || f.startsAsText()) {
 		f.s.gap(f.from, GapNotDecoded, f.to.step+" data is damaged or cut short")
 	}
 	f.to.close()
+}
+
+func (f *inflater) startsAsText() bool {
+	different := 0
+	for i, c := range f.head {
+		if bytes.IndexByte(f.head[:i], c) < 0 {
+			different++
+		}
+	}
+	return f.out >= int64(len(f.head)) && different >= 10 && isText(f.head[:]) && utf8.RuneStart(f.head[0])
 }
 
 // decompressor is reused, because each holds 40 KB of tables and history.
@@ -266,6 +338,7 @@ func (f *inflater) copy(r io.Reader, buf []byte) error {
 	f.s.inflated += openCost
 	for {
 		n, err := r.Read(buf)
+		copy(f.head[min(f.out, int64(len(f.head))):], buf[:n])
 		f.out += int64(n)
 		f.s.inflated += int64(n)
 		if f.s.ctx.Err() != nil {

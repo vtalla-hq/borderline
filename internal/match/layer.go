@@ -172,15 +172,13 @@ func newHit(p *pattern, steps []string, offset int64, b []byte, start, end int) 
 	return h
 }
 
-var partEncoding = regexp.MustCompile(`(?i)\ncontent-(?:transfer-)?encoding:[ \t]*([\w-]{1,40})`)
+var partEncoding = regexp.MustCompile(`(?i)\ncontent-(?:transfer-)?encoding:[ \t]*([\w-]{1,40})[\w-]*[ \t]*[\r\n;,]`)
 
 // partEncodings reports multipart parts in an encoding that is not undone. Base64 and gzip
 // are recognised by their content, like everywhere else.
 func (l *layer) partEncodings() {
 	for _, m := range partEncoding.FindAllSubmatch(l.win, -1) {
-		switch enc := strings.ToLower(string(m[1])); enc {
-		case "7bit", "8bit", "binary", "identity", "base64", "gzip":
-		default:
+		if enc := strings.ToLower(string(m[1])); enc != "gzip" && !slices.Contains(asIs, enc) {
 			l.s.gap(l, GapNotDecoded, "a multipart part has encoding "+enc+", which this matcher cannot read")
 		}
 	}
