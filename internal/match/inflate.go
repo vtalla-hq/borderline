@@ -181,7 +181,8 @@ var errStopped = errors.New("scan stopped")
 
 // inflater turns a decompressor, which pulls its input, into something bytes can be pushed
 // into. The decompressor runs as a coroutine that pauses whenever it needs more. The two
-// never run at the same time, and scan.stop ends any that is still paused.
+// never run at the same time. When one stream ends, the coroutine waits for the next, because
+// a hostile body can start hundreds of thousands. scan.stop ends them all.
 type inflater struct {
 	s     *scan
 	from  *layer
@@ -204,12 +205,21 @@ func (l *layer) open(step string, sure bool, declared []string) bool {
 		return false
 	}
 	to.declared = declared
-	f := &inflater{s: l.s, from: l, to: to, sure: sure}
-	f.next, f.stop = iter.Pull(func(yield func(struct{}) bool) {
-		f.yield = yield
-		f.run()
-	})
-	l.s.inflaters[f] = true
+	s := l.s
+	if len(s.idle) == 0 {
+		f := &inflater{s: s}
+		f.next, f.stop = iter.Pull(func(yield func(struct{}) bool) {
+			f.yield = yield
+			for more := true; more; more = yield(struct{}{}) {
+				f.run()
+				f.ended = true
+			}
+		})
+		s.inflaters, s.idle = append(s.inflaters, f), append(s.idle, f)
+	}
+	f := s.idle[len(s.idle)-1]
+	s.idle = s.idle[:len(s.idle)-1]
+	f.from, f.to, f.sure, f.eof, f.out, f.ended = l, to, sure, false, 0, false
 	l.inflating = f
 	return true
 }
@@ -217,9 +227,9 @@ func (l *layer) open(step string, sure bool, declared []string) bool {
 // feed returns how many bytes were used. The compressed data may end before p does.
 func (f *inflater) feed(p []byte) int {
 	f.src = p
-	if _, more := f.next(); !more {
-		f.ended = true
-		delete(f.s.inflaters, f)
+	f.next()
+	if f.ended {
+		f.s.idle = append(f.s.idle, f)
 	}
 	return len(p) - len(f.src)
 }

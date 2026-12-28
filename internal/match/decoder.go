@@ -32,10 +32,36 @@ const (
 // new layer that does the same, so nothing is ever held whole. Form fields and multipart
 // parts need no layer of their own: their content is searched where it stands.
 //
-// What it does not find, beyond what docs/CONTRACT.md section 4 excludes:
-//   - zlib that does not start a layer, a line, a form value or a quoted string;
-//   - raw compressed bytes put in a JSON string as Unicode characters;
-//   - a value in which one part is JSON-escaped and another percent-encoded.
+// These are missed without a gap, beyond what docs/CONTRACT.md section 4 excludes.
+//
+// Compressed data:
+//   - zlib, zstd, zip and the like that do not start a layer, a line, a form value or a quoted
+//     string. So zstd in a gRPC frame, zlib behind a length as in MySQL's COMPRESS, and zlib
+//     in base64 that is one part of a longer path;
+//   - formats with nothing to know them by, when no header names them: raw deflate as in SAML
+//     redirects, brotli, snappy;
+//   - zlib that is damaged or cut off before 32 bytes of text came out.
+//
+// Encodings:
+//   - quoted-printable, except that a multipart body gets a gap. So also in base64 mail;
+//   - UTF-16 without a charset in the Content-Type;
+//   - bytes written as a list of numbers, as Node does with a Buffer in JSON;
+//   - base32, base85, HTML entities, and hex with separators;
+//   - base64 with spaces, or with line breaks after a number of characters that 4 does not divide;
+//   - a value of which one part is JSON-escaped and another percent-encoded;
+//   - escapes less than 8 bytes from binary data, unless another one within the same window is in text;
+//   - a value that starts in the first bytes of base64 that stands right behind a backslash.
+//
+// Values that are cut or wrapped (join.go says which halves are put together):
+//   - by a line break or by the edge of a chunk in an S3 upload (aws-chunked);
+//   - over three or more requests;
+//   - over two requests, if the value has less than 12 characters or a half less than 3, except
+//     at the very start and end of a body;
+//   - in the middle of base64, hex or an escape. Half a gzip stream does give a gap.
+//
+// Values taken for part of something else:
+//   - digits next to other digits, or in a hexadecimal ID of 16 or more characters;
+//   - a postal code without its space between other letters or digits.
 type Decoder struct {
 	markers []people.Marker
 	index   *index
@@ -60,7 +86,7 @@ func NewDecoder(markers []people.Marker) (Matcher, error) {
 
 // Scan implements Matcher.
 func (d *Decoder) Scan(ctx context.Context, in Input) (Result, error) {
-	s := &scan{d: d, ctx: ctx, in: in, hits: map[int]Hit{}, inflaters: map[*inflater]bool{}}
+	s := &scan{d: d, ctx: ctx, in: in, hits: map[int]Hit{}}
 	defer s.stop()
 	root := &layer{s: s, exact: true}
 	root.reset()
@@ -127,12 +153,13 @@ type scan struct {
 
 	open      int // layers
 	free      []*layer
-	inflaters map[*inflater]bool
+	inflaters []*inflater // all, to stop them
+	idle      []*inflater // those that can be used again
 }
 
 // stop ends the coroutines of a scan that did not finish.
 func (s *scan) stop() {
-	for f := range s.inflaters {
+	for _, f := range s.inflaters {
 		f.stop()
 	}
 }
