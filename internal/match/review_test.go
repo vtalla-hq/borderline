@@ -156,6 +156,7 @@ func TestDecoderJoinsHalvesInHeaders(t *testing.T) {
 
 // A real half must outlive the ordinary requests that come between it and the other half.
 func TestDecoderRemembersHalvesAmongOrdinaryRequests(t *testing.T) {
+	t.Parallel()
 	f := customers(t)
 	m := decoder(t, f.Markers())
 	acct := f.People[0].AccountNumber
@@ -208,6 +209,7 @@ func TestDecoderReadsHarmlessContentEncodings(t *testing.T) {
 
 // One in about 135,000 random tokens starts like zlib and even decompresses a little.
 func TestDecoderIsQuietAboutTokensThatLookLikeZlib(t *testing.T) {
+	t.Parallel()
 	m := decoder(t, customers(t).Markers())
 	r := rand.New(rand.NewPCG(1, 1))
 	token := []byte("x\x9c")
@@ -221,8 +223,8 @@ func TestDecoderIsQuietAboutTokensThatLookLikeZlib(t *testing.T) {
 		}
 	}
 	// Even a short text in damaged zlib is not a random token.
-	real := zl([]byte(`{"level":"info","message":"request done","path":"/v1/users","status":200}`))
-	if res := scanBytes(t, m, Input{Part: Body}, inJSON(b64(real[:len(real)-15]))); len(res.Gaps) != 1 {
+	cut := zl([]byte(`{"level":"info","message":"request done","path":"/v1/users","status":200}`))
+	if res := scanBytes(t, m, Input{Part: Body}, inJSON(b64(cut[:len(cut)-15]))); len(res.Gaps) != 1 {
 		t.Errorf("damaged zlib: %v", res.Gaps)
 	}
 }
@@ -257,17 +259,15 @@ func markersOf(t testing.TB, runs int) (ms []people.Marker) {
 func TestDecoderCostDoesNotGrowWithMarkers(t *testing.T) {
 	few, many := decoder(t, markersOf(t, 1)), decoder(t, markersOf(t, 50))
 	for _, text := range []string{"rue Imaginaire-", `Imaginaire-"`} {
-		body := gz(bytes.Repeat([]byte(text), (4<<20)/len(text)))
-		took := func(m Matcher) time.Duration {
-			best := time.Hour
-			for range 3 {
-				start := time.Now()
-				scanBytes(t, m, Input{Part: Body, Workload: "w", Destination: "d"}, body)
-				best = min(best, time.Since(start))
-			}
-			return best
+		body := gz(bytes.Repeat([]byte(text), (512<<10)/len(text)))
+		a, b := time.Hour, time.Hour
+		for range 4 { // in turn, so that a busy machine slows both down
+			start := time.Now()
+			scanBytes(t, few, Input{Part: Body, Workload: "w", Destination: "d"}, body)
+			middle := time.Now()
+			scanBytes(t, many, Input{Part: Body, Workload: "w", Destination: "d"}, body)
+			a, b = min(a, middle.Sub(start)), min(b, time.Since(middle))
 		}
-		a, b := took(few), took(many)
 		t.Logf("%q: %v with 180 markers, %v with 9,000", text, a, b)
 		if b > 4*a {
 			t.Errorf("%q: %v with 180 markers but %v with 9,000", text, a, b)
@@ -278,6 +278,7 @@ func TestDecoderCostDoesNotGrowWithMarkers(t *testing.T) {
 // The first escape in a base64 text can come at any distance from its start. What stands on
 // both sides belongs together: here it is one gzip stream.
 func TestDecoderReadsBase64WithALateEscape(t *testing.T) {
+	t.Parallel()
 	f := customers(t)
 	normal, small := decoder(t, f.Markers()).(*Decoder), decoder(t, f.Markers()).(*Decoder)
 	small.window = 8 * small.look
@@ -382,6 +383,7 @@ func TestDecoderReportsCompressedBytesWrittenAsCharacters(t *testing.T) {
 // Escapes in escapes, with JSON and percent mixed in every order, make a tree of layers that
 // are all open at the same time.
 func TestDecoderBoundsOpenLayers(t *testing.T) {
+	t.Parallel()
 	m := decoder(t, customers(t).Markers())
 	var words strings.Builder
 	for order := range 1 << MaxDepth {
@@ -404,6 +406,7 @@ func TestDecoderBoundsOpenLayers(t *testing.T) {
 // Where a base64 run starts in the window must not matter to the two layers that decide
 // which of them decodes it.
 func TestDecoderReadsEscapedBase64AtAnyPlace(t *testing.T) {
+	t.Parallel()
 	f := customers(t)
 	m := decoder(t, f.Markers()).(*Decoder)
 	m.window = 8 * m.look

@@ -352,6 +352,7 @@ func gapReasons(r Result) (reasons []GapReason) {
 }
 
 func TestDecoderDamagedAndHostileInput(t *testing.T) {
+	t.Parallel()
 	f := customers(t)
 	m := decoder(t, f.Markers())
 	value := f.People[0].Email

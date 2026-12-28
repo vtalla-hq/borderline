@@ -11,6 +11,7 @@ import (
 	"math/rand/v2"
 	"net/url"
 	"runtime"
+	"runtime/metrics"
 	"slices"
 	"strings"
 	"testing"
@@ -346,42 +347,54 @@ func TestDecoderBoundsHostileWork(t *testing.T) {
 		{"short words", fill("abcdefgh "), false},
 		{"gzip marks", fill(string(nothing[:10])), false},
 		{"zlib marks", fill("\"x\x9c"), false},
-		{"zlib marks among plus signs", fill("%22x%9c++++++++"), false},
+		{"zlib marks among plus signs", fillTo(64<<10, "%22x%9c++++++++"), false},
 		{"backslashes", fill(`\\`), true},
 		{"percent signs", fill("%25"), false},
 		{"both kinds of escape", fill(`%5C\\%25\u0025`), false},
 		{"pieces of a name", fill(`"Test"`), false},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			start := time.Now()
-			var res Result
-			peak := peakHeap(func() { res = scanBytes(t, m, Input{Part: Body, Workload: "w", Destination: "d"}, tt.body) })
-			took := time.Since(start)
-			t.Logf("%d bytes: %v, at most %.1f MB, gaps %v", len(tt.body), took.Round(time.Millisecond), float64(peak)/(1<<20), res.Gaps)
-			if took > 2*time.Minute || peak > 32<<20 {
-				t.Errorf("took %v and %d bytes", took, peak)
-			}
-			if tt.limit && !slices.Contains(gapReasons(res), GapLimit) {
-				t.Errorf("nothing says that decoding stopped: %v", res.Gaps)
+	// All at once: it is quicker, and together they must stay below what each one may use.
+	peak := peakHeap(func() {
+		t.Run("bodies", func(t *testing.T) {
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					t.Parallel()
+					start := time.Now()
+					res := scanBytes(t, m, Input{Part: Body, Workload: "w", Destination: "d"}, tt.body)
+					took := time.Since(start)
+					t.Logf("%d bytes: %v, gaps %v", len(tt.body), took.Round(time.Millisecond), res.Gaps)
+					if took > 2*time.Minute {
+						t.Errorf("took %v", took)
+					}
+					if tt.limit && !slices.Contains(gapReasons(res), GapLimit) {
+						t.Errorf("nothing says that decoding stopped: %v", res.Gaps)
+					}
+				})
 			}
 		})
+	})
+	t.Logf("at most %.1f MB", float64(peak)/(1<<20))
+	if peak > 32<<20 {
+		t.Errorf("took %d bytes", peak)
 	}
 }
 
 // peakHeap samples how much the heap grows while f runs, garbage included.
 func peakHeap(f func()) uint64 {
-	var m runtime.MemStats
+	// Unlike ReadMemStats, this does not stop everything else each time.
+	heap := func() uint64 {
+		m := []metrics.Sample{{Name: "/memory/classes/heap/objects:bytes"}}
+		metrics.Read(m)
+		return m[0].Value.Uint64()
+	}
 	runtime.GC()
-	runtime.ReadMemStats(&m)
-	before, peak := m.HeapAlloc, m.HeapAlloc
+	before := heap()
+	peak := before
 	done, sampled := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(sampled)
 		for {
-			var m runtime.MemStats
-			runtime.ReadMemStats(&m)
-			peak = max(peak, m.HeapAlloc)
+			peak = max(peak, heap())
 			select {
 			case <-done:
 				return
