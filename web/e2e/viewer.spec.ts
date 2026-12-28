@@ -126,3 +126,46 @@ for (const colorScheme of ['light', 'dark'] as const)
     await page.setViewportSize({ width: 320, height: 700 });
     await fits(page);
   });
+
+test('landing page fits, passes axe and shows keyboard focus at 360, 390, 768 and 1440 px', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'covered across all four widths here');
+  const widths = [360, 390, 768, 1440];
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'no-preference' });
+    for (const width of widths) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.evaluate(() => document.fonts.ready);
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${width} ${colorScheme} ${v.id}: ${v.nodes[0]?.html}`)).toEqual([]);
+      await fits(page);
+    }
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await page.keyboard.press('Tab');
+  await expect(page.getByLabel('Open a report')).toBeFocused();
+  const focusOutline = await page.evaluate(() => {
+    const btn = document.activeElement?.closest('.button') ?? document.activeElement!;
+    const s = getComputedStyle(btn);
+    return { style: s.outlineStyle, width: s.outlineWidth };
+  });
+  expect(focusOutline.style).not.toBe('none');
+  expect(focusOutline.width).not.toBe('0px');
+
+  await page.getByRole('button', { name: 'Replay trace' }).click();
+  const activeAnim = await page.evaluate(() => {
+    const line = document.querySelector('.trace-map .stop')!;
+    return getComputedStyle(line, '::before').animationName;
+  });
+  expect(activeAnim).toBe('trace-draw-x');
+
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.reload();
+  const reduced = await page.evaluate(() => {
+    const line = document.querySelector('.trace-map .stop')!;
+    return getComputedStyle(line, '::before').animationName;
+  });
+  expect(reduced).toBe('none');
+  await fits(page);
+});

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { asFile, rawCurrent, rawEarlier, type Loose } from './fixtures';
+import { DEMO_RESULTS, type DemoBankResults } from './results';
 
 beforeEach(() => {
   window.scrollTo = vi.fn();
@@ -118,4 +119,74 @@ it('shows a long report in steps and still jumps to an entry further down', asyn
   expect(document.querySelectorAll('.leak')).toHaveLength(25);
   await user.click(screen.getByRole('link', { name: 'field199 (200)' }));
   expect(screen.getByRole('heading', { name: /^200\. field199/ })).toHaveFocus();
+});
+
+it('leads with the plain-text score, fake-data notice, trace routes and check links when decoder is absent', async () => {
+  expect(DEMO_RESULTS.decoder).toBeUndefined();
+  expect(DEMO_RESULTS.plaintext.found + DEMO_RESULTS.plaintext.unreadable + DEMO_RESULTS.plaintext.missed).toBe(
+    DEMO_RESULTS.plantedLeaks,
+  );
+
+  const user = userEvent.setup();
+  render(<App />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+    '8 of 20 planted leaks found. 5 left unread. 7 missed.',
+  );
+  const table = screen.getByRole('table');
+  expect(within(table).getAllByRole('columnheader')).toHaveLength(1);
+  expect(within(table).getByText('Plain-text search')).toBeInTheDocument();
+  expect(screen.getByText(/Fake bank, 5 fake customers, fake vendors/)).toBeInTheDocument();
+  expect(screen.getByText(/nested decoder is being built now/i)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /Source code on GitHub/ })).toHaveAttribute(
+    'href',
+    'https://github.com/vtalla-hq/borderline',
+  );
+  expect(screen.getByRole('link', { name: /Full benchmark results/ })).toHaveAttribute(
+    'href',
+    'https://github.com/vtalla-hq/borderline/blob/main/docs/RESULTS.md',
+  );
+  expect(screen.getByText('make demo')).toBeInTheDocument();
+  expect(screen.getAllByRole('img', { name: /Plain-text search: 8 of 20 found/ })).toHaveLength(1);
+
+  const trace = within(screen.getByRole('region', { name: 'How Borderline maps traffic across borders' }));
+  expect(trace.getByText('Northwind AI')).toBeInTheDocument();
+  expect(trace.getByText('Maple Logs')).toBeInTheDocument();
+  expect(trace.getByText('Pagecount')).toBeInTheDocument();
+  expect(trace.getByText('Skipped the proxy')).toBeInTheDocument();
+
+  await user.click(screen.getByRole('button', { name: 'View the synthetic demo' }));
+  expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Leaks found');
+  await user.click(screen.getByRole('button', { name: 'Overview' }));
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('8 of 20 planted leaks found');
+});
+
+it('shows a side-by-side score comparison once a decoder score is provided', () => {
+  const withDecoder: DemoBankResults = {
+    ...DEMO_RESULTS,
+    decoder: {
+      label: 'Nested decoder',
+      found: 14,
+      unreadable: 4,
+      missed: 2,
+      falseAlarms: 0,
+      findings: 62,
+      captures: 160,
+      droppedEvents: 0,
+      runId: 'r001-deadbeef',
+      commit: 'abc1234',
+      date: '2026-12-28',
+    },
+  };
+  render(<App results={withDecoder} />);
+  expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+    '14 of 20 planted leaks found with the decoder, against 8 with plain text.',
+  );
+  const table = screen.getByRole('table');
+  expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
+    'Plain text',
+    'Nested decoder',
+  ]);
+  expect(screen.getByRole('img', { name: /Nested decoder: 14 of 20 found/ })).toBeInTheDocument();
+  expect(screen.getByText(/r001-deadbeef/)).toBeInTheDocument();
+  expect(screen.queryByText(/being built now/i)).not.toBeInTheDocument();
 });
