@@ -47,7 +47,7 @@ const (
 //   - quoted-printable, except that a multipart body gets a gap. So also in base64 mail;
 //   - UTF-16 without a charset in the Content-Type;
 //   - bytes written as a list of numbers, as Node does with a Buffer in JSON;
-//   - base32, base85, HTML entities, and hex with separators;
+//   - base32, base85, HTML entities, hex with separators, and escapes such as \x40;
 //   - base64 with spaces, or with line breaks after a number of characters that 4 does not divide;
 //   - a value of which one part is JSON-escaped and another percent-encoded;
 //   - escapes less than 8 bytes from binary data, unless another one within the same window is in text;
@@ -61,8 +61,12 @@ const (
 //   - in the middle of base64, hex or an escape. Half a gzip stream does give a gap.
 //
 // Values taken for part of something else:
-//   - digits next to other digits, or in a hexadecimal ID of 16 or more characters;
+//   - digits next to other digits, after "0.", or in a hexadecimal ID of 16 or more characters;
 //   - a postal code without its space between other letters or digits.
+//
+// Some gaps are reported although nothing was missed: for well-formed content exactly MaxDepth
+// layers deep, sometimes a layer or two less, and for base64 of zlib inside gzip that stored
+// it as it was, where a block header cuts text longer than 64 KB.
 type Decoder struct {
 	markers []people.Marker
 	index   *index

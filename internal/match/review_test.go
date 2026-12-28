@@ -15,7 +15,7 @@ import (
 	"github.com/vtalla-hq/borderline/internal/people"
 )
 
-// Tests for what two reviews and a long fuzz run found.
+// Tests for what three reviews and a long fuzz run found.
 
 func form(b []byte) []byte { return []byte("a=1&data=" + url.QueryEscape(string(b))) }
 
@@ -309,6 +309,36 @@ func TestDecoderReadsBase64WithALateEscape(t *testing.T) {
 					t.Errorf("escape after %d: steps %q", bytes.IndexByte(plain, '/'), res.Hits[0].Steps)
 				}
 			}
+		}
+	}
+}
+
+// The edge of a window can fall between the \r and the \n of a line break. One of these
+// offsets puts it there.
+func TestDecoderReadsBase64AcrossLineBreaksAtAnyPlace(t *testing.T) {
+	f := customers(t)
+	m := decoder(t, f.Markers())
+	noise := hx(random(7, 30_000))
+	end := " " + f.People[0].Email + " end"
+	compressed := string(mime(gz(append(slices.Clone(noise), end...))))
+	for pad := range 78 {
+		body := strings.Repeat("p", pad) + "\r\n\r\n" + compressed
+		for name, b := range map[string][]byte{"mail": []byte(body), "form": form([]byte(body)), "JSON": inJSON([]byte(body))} {
+			if res := scanBytes(t, m, Input{Part: Body}, b); len(res.Hits) != 1 || len(res.Gaps) > 0 {
+				t.Errorf("%s, %d bytes before it: %d hits, gaps %v", name, pad, len(res.Hits), res.Gaps)
+			}
+		}
+	}
+}
+
+func TestDecoderDoesNotTakeAFormulaForZlib(t *testing.T) {
+	m := decoder(t, customers(t).Markers())
+	for _, body := range []string{
+		"Solve:\nx^2 + 1 = 0\n\ty = 3\n\tz = 4\nand report the answer.\n",
+		"x^2\ty^2\tz^2\tw^2\r\n1\t4\t9\t16\r\nand so on, for many more lines",
+	} {
+		if res := scanBytes(t, m, Input{Part: Body}, []byte(body)); len(res.Gaps) > 0 {
+			t.Errorf("%q: %v", body, res.Gaps)
 		}
 	}
 }

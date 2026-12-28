@@ -228,10 +228,11 @@ func (l *layer) escaped(i int) bool {
 
 func (r *runner) feed(p []byte) {
 	for _, c := range p {
-		if r.kind.value[c] == notInRun {
-			r.line = 0
-		} else {
+		switch {
+		case r.kind.value[c] != notInRun:
 			r.line++
+		case c != '\r': // the \n after it may come with the next window, and end needs the length then
+			r.line = 0
 		}
 	}
 	if r.mode != decoding {

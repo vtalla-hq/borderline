@@ -49,6 +49,9 @@ type origin struct {
 // and end of a body, so in strings, form values, URLs and headers, it does not join a value
 // shorter than minJoined or a half shorter than minPiece. Requests without a known workload or destination are not
 // remembered, because joining those could mix up two senders.
+//
+// A piece is compared with every remembered one of its origin, so requests of one busy sender
+// get slower as the number of markers grows. docs/PROGRESS.md has measurements.
 type memory struct {
 	mu     sync.Mutex
 	pieces []piece // a ring once it is full: piece n is at (n-1) % maxRemembered

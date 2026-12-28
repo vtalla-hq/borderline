@@ -135,7 +135,7 @@ func (l *layer) asCharacters(b []byte) bool {
 		return false
 	}
 	var raw []byte
-	odd := 0 // control characters and U+FFFD: a quarter of all compressed bytes, and rare in text
+	odd := 0 // control characters and U+FFFD: many of all compressed bytes, and rare in text
 	for len(b) > 0 && utf8.FullRune(b) {
 		r, n := utf8.DecodeRune(b)
 		if r == utf8.RuneError && n == 1 {
@@ -144,7 +144,7 @@ func (l *layer) asCharacters(b []byte) bool {
 		if r > 0xff && r != utf8.RuneError {
 			break
 		}
-		if len(raw) > 1 && (unicode.IsControl(r) || r == utf8.RuneError || escapedControl.Match(b)) {
+		if len(raw) > 1 && (unicode.IsControl(r) && r != '\t' && r != '\n' && r != '\r' || r == utf8.RuneError || escapedControl.Match(b)) {
 			odd++
 		}
 		if r == utf8.RuneError {
