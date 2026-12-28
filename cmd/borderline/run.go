@@ -61,7 +61,7 @@ func (a app) run(ctx context.Context, args []string) (int, error) {
 	fs.StringVar(&o.tls.CA, "tls-client-ca", "", "CA that signs the sensors' certificates")
 	fs.IntVar(&o.people, "people", 5, "how many fake people, 1 to 20")
 	fs.StringVar(&o.peopleOut, "people-out", "people.json", "where to write the fake people")
-	fs.StringVar(&o.matcher, "matcher", match.PlaintextName, "plaintext or decoder")
+	fs.StringVar(&o.matcher, "matcher", match.DecoderName, "decoder, or plaintext to compare with a simple search")
 	fs.DurationVar(&o.duration, "duration", 0, "how long to run without a command (0: until interrupted)")
 	fs.DurationVar(&o.sensorTimeout, "sensor-timeout", 30*time.Second, "how long to wait for the sensors")
 	fs.DurationVar(&o.settle, "settle", 5*time.Second, "how long to wait for late traffic")

@@ -37,7 +37,9 @@ jobs:
         env:
           BORDERLINE_TEST_DATABASE_URL: postgres://borderline:borderline@127.0.0.1:5432/borderline?sslmode=disable
       - name: Short fuzz run
-        run: go test ./internal/match -run '^$' -fuzz '^FuzzPlaintext$' -fuzztime 20s
+        run: |
+          go test ./internal/match -run '^$' -fuzz '^FuzzPlaintext$' -fuzztime 20s
+          go test ./internal/match -run '^$' -fuzz '^FuzzDecoder$' -fuzztime 30s -fuzzminimizetime 5x
 
   lint:
     runs-on: ubuntu-24.04

@@ -117,7 +117,9 @@ spec:
                 format: duration
                 type: string
               matcher:
-                default: plaintext
+                default: decoder
+                description: How traffic is searched. plaintext only finds values
+                  sent as they are, for comparison.
                 enum:
                 - plaintext
                 - decoder

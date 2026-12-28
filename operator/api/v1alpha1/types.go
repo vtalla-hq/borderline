@@ -59,7 +59,8 @@ type ResidencyTestSpec struct {
 	// +kubebuilder:validation:Maximum=20
 	People int32 `json:"people,omitempty"`
 
-	// +kubebuilder:default=plaintext
+	// How traffic is searched. plaintext only finds values sent as they are, for comparison.
+	// +kubebuilder:default=decoder
 	// +kubebuilder:validation:Enum=plaintext;decoder
 	Matcher string `json:"matcher,omitempty"`
 

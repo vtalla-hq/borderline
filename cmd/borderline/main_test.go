@@ -221,10 +221,10 @@ func TestRunOutcomes(t *testing.T) {
 	if code != exitNewLeak || len(r.Unreadable) != 1 || len(r.IncompleteReasons) != 1 {
 		t.Errorf("bypass: exit %d, unreadable %+v", code, r.Unreadable)
 	}
-	if code, r := e.run(t, "nested", "--check"); code != exitOK || len(r.Findings) != 0 {
+	if code, r := e.run(t, "nested", "--check", "--matcher", "plaintext"); code != exitOK || len(r.Findings) != 0 {
 		t.Errorf("nested, plain-text search: exit %d, findings %+v", code, r.Findings)
 	}
-	if code, r := e.run(t, "nested", "--check", "--matcher", "decoder"); code != exitNewLeak || len(r.Findings) != 1 || !slices.Equal(r.Findings[0].Evidence.Steps, []string{"base64"}) {
+	if code, r := e.run(t, "nested", "--check"); code != exitNewLeak || len(r.Findings) != 1 || !slices.Equal(r.Findings[0].Evidence.Steps, []string{"base64"}) {
 		t.Errorf("nested, decoder: exit %d, findings %+v", code, r.Findings)
 	}
 	if code, r := e.run(t, "fail"); code != exitError || r.Run.Status != "failed" || r.Verdict != model.Incomplete {

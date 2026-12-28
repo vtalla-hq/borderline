@@ -5,6 +5,7 @@ metadata: { name: demo-bank }
 spec:
   targetNamespace: northbank
   people: 5
+  matcher: decoder
   timeoutMinutes: 15
   driver:
     image: northbank/driver:dev

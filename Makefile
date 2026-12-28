@@ -28,6 +28,7 @@ test-db: db-up
 
 fuzz:
 	go test ./internal/match -run '^$$' -fuzz '^FuzzPlaintext$$' -fuzztime 30s
+	go test ./internal/match -run '^$$' -fuzz '^FuzzDecoder$$' -fuzztime 60s -fuzzminimizetime 5x
 
 lint:
 	golangci-lint run ./...
