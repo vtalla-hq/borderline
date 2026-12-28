@@ -10,7 +10,7 @@ The decoder was scored once on 2026-12-28. **It must not be tuned to the answer 
 | C1 review by a new agent, then fixes and a re-check | done after three rounds, `5d861e3` |
 | C1 score once against the plain-text search (8 of 20) | done: 15 of 20, with 10 wrong findings of 90 |
 | Site (`web/`) | live |
-| P1 release check | waits |
+| P1 release check | done by the head; the coordinator repeats the history scan and makes the repo public |
 
 ## Log
 
@@ -41,3 +41,5 @@ The decoder was scored once on 2026-12-28. **It must not be tuned to the answer 
 - 2026-12-28: final 5-minute fuzz clean (949,180 runs). The re-checker's CRLF test, rerun by the head: 0 lost, 0 false gaps. **Scored once**: `deploy/demo.sh` from a clean clone of `a189f45`, run r000-d90c38db, 155 captures, 0 dropped, then `python3 demo/answerkey/score.py report.json`: found 15 of 20, seen but not read 5, missed 0, false alarms 0 in 90 findings. The bank, vendors, driver and scorer are unchanged since the baseline run at `874749e`. The report's sha256 starts `0896968b9111`; it is in WSL at `~/borderline-score/report.json`.
 - Next: site checks with the real score, a second look by a new agent, push, CI, live page, fresh-clone test, last history scan.
 - 2026-12-28: pushed `50a080c`; the site is live. A fresh clone of it passes `go test -race -count=1 ./...` with a database. Final check by a new Neon agent: its own script gives the same 15, 5 and 0. It also found that **10 of the 90 findings join halves of two customers' addresses** (leak L05), which `score.py` doesn't notice. The head confirmed it from the report. Published as 10 false alarms in README, RESULTS, DEFEND, the walkthrough and the site. Not fixed, because the decoder must not change after its score. Also corrected: 17 moved line links, "both sensors" (the proxy alone was measured), the demo's running time.
+- 2026-12-28: P1. CI passed on `50a080c`, all six jobs. `08b5e0f` publishes the false alarms and changes only docs and the site: 41 unit and 16 browser tests pass (2 skipped by design), and the live site shows the new note. History scan at `08b5e0f`: gitleaks found nothing in 104 commits, no personal paths or addresses, one author identity, no large files. No containers or clusters left running.
+- Not done: the false-join bug; the limits listed in `docs/CONTRACT.md`; Firefox, Safari and a real screen reader were not tried.
