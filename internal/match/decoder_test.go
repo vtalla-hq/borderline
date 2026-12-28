@@ -325,12 +325,14 @@ func TestDecoderSearchesOnAfterABomb(t *testing.T) {
 	}
 }
 
-// Small bodies built to be expensive. The time limit is far above what they take, so that
-// only something out of control fails.
+// Small bodies built to be expensive. Reaching the limit and the memory are the real checks.
+// The time only catches something out of control: these take up to about a second, but the
+// race detector on a busy machine made that 23.
 func TestDecoderBoundsHostileWork(t *testing.T) {
 	m := decoder(t, customers(t).Markers())
-	const size = 8 << 20
-	fill := func(b string) []byte { return gz(bytes.Repeat([]byte(b), size/len(b))) }
+	fillTo := func(size int, b string) []byte { return gz(bytes.Repeat([]byte(b), size/len(b))) }
+	fill := func(b string) []byte { return fillTo(2<<20, b) }
+	const enough = 8 << 20 // to reach the limit
 	nothing := gz(nil)
 	tests := []struct {
 		name  string
@@ -338,9 +340,9 @@ func TestDecoderBoundsHostileWork(t *testing.T) {
 		limit bool // must be stopped, not just finish
 	}{
 		{"zeros", gz(make([]byte, MaxDecodedBytes+1)), true},
-		{"empty gzip members", fill(string(nothing)), true},
+		{"empty gzip members", fillTo(enough, string(nothing)), true},
 		{"empty gzip in base64", fill(string(b64(nothing)) + `"`), false},
-		{"base64 at every starting point", fill("VVVVVVVV"), true},
+		{"base64 at every starting point", fillTo(enough, "VVVVVVVV"), true},
 		{"short words", fill("abcdefgh "), false},
 		{"gzip marks", fill(string(nothing[:10])), false},
 		{"zlib marks", fill("\"x\x9c"), false},
@@ -356,7 +358,7 @@ func TestDecoderBoundsHostileWork(t *testing.T) {
 			peak := peakHeap(func() { res = scanBytes(t, m, Input{Part: Body, Workload: "w", Destination: "d"}, tt.body) })
 			took := time.Since(start)
 			t.Logf("%d bytes: %v, at most %.1f MB, gaps %v", len(tt.body), took.Round(time.Millisecond), float64(peak)/(1<<20), res.Gaps)
-			if took > 30*time.Second || peak > 32<<20 {
+			if took > 2*time.Minute || peak > 32<<20 {
 				t.Errorf("took %v and %d bytes", took, peak)
 			}
 			if tt.limit && !slices.Contains(gapReasons(res), GapLimit) {
