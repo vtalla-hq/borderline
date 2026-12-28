@@ -1,7 +1,7 @@
 # Defend it: 20 questions about this code
 
 Practise aloud, with the file open at the line given. Line numbers were checked when this page was written; if the code
-moved, search for the function name. **You write** marks code that isn't there yet: answer it from your own version.
+moved, search for the function name.
 
 ## The idea
 
@@ -23,7 +23,7 @@ Kubernetes app, field by field.
 **4. Does a clean report prove the data stays in Canada?**
 No. The wording is "no leaks observed", never "safe". Hashed or encrypted data has no marker to find, and an app only leaks what it
 does during the test. It also isn't legal advice.
-`internal/model/report.go:162`, `docs/CONTRACT.md:253`
+`internal/model/report.go:162`, `docs/CONTRACT.md:260`
 
 ## Fake people and matching
 
@@ -42,12 +42,11 @@ Each field has a list of usual spellings, and all are searched. A format that is
 
 **8. How do you search a body that doesn't fit in memory?**
 In windows. The end of each window is searched again with the next one, so a value cut in two is still found.
-`internal/match/plaintext.go:47`, `internal/match/plaintext.go:50`
+`internal/match/plaintext.go:47`, `internal/match/plaintext.go:50`, `internal/match/layer.go:153`
 
-**9. How does your decoder handle a value inside gzip inside base64 inside JSON?** *You write.*
-Explain how you undo layers, when you stop, and how you avoid a compressed file that expands without end. Until it exists, the
-plain-text search is used, and compressed bodies are reported as not read.
-`internal/match/decoder.go:8`, `docs/OWNER_TASK.md:7`
+**9. How does the decoder handle a value inside gzip inside base64 inside JSON?**
+Each layer is a streaming sliding window. The root layer sees the base64 run in the JSON string and opens four child layers (offsets 0 to 3, because four base64 characters make three bytes); if JSON escapes sit inside the run, an unescape layer undoes them and takes over the decoder. Offset 0 emits raw gzip bytes (`1f 8b 08`), which an `iter.Pull` coroutine decompresses into a `gzip` child layer where the Wu-Manber index finds the value. Four caps bound one scan: `MaxDepth` (8 layers), 256 open layers, `MaxDecodedBytes` (64 MiB decompressed, with 256 bytes charged per stream), and a child-layer work budget; hitting a cap records `limit_reached`, stops decoding, and still scans the raw body.
+`internal/match/decoder.go:89`, `internal/match/runs.go:166`, `internal/match/inflate.go:212`, `internal/match/inflate.go:348`, `docs/OWNER_TASK.md:5`
 
 **10. What does the tool do when it can't read something?**
 It says so, as loudly as for a leak. Unread traffic, a dead sensor or lost events all make the run "incomplete".
@@ -71,7 +70,7 @@ still listed. They show where it went, not what was in it.
 
 **14. What can eBPF not see here?**
 Connections opened before the sensor started, raw sockets, and names inside DNS queries. HTTP/3 shows up only as a UDP connection.
-`deploy/README.md:68`
+`internal/ebpf/routes.go:4`
 
 **15. Why does the sensor run as root?**
 Kubernetes gives added capabilities to root only. Everything except three capabilities is dropped, it isn't privileged, and its file system
@@ -92,18 +91,18 @@ Quebec's Law 25 is about data leaving Quebec. Data sent to Ontario has left Queb
 ## Proof, limits and hindsight
 
 **18. How good is it?**
-With the plain-text search it found 8 of 20 planted leaks, listed 5 more as unread, missed 7, and raised no false alarms. That was one
-short run on my own demo bank, so it isn't a rate for real apps. The first run said 9, but one was luck: a message too short to be compressed. I
-fixed the demo and ran it again. Replace the 8 with your decoder's score.
+With the plain-text search it found 8 of 20 planted leaks, listed 5 more as unread, missed 7, and raised no false alarms. With the
+nested decoder: TODO-SCORE. That is one short run on the demo bank, so it isn't a rate for real apps. An earlier plain-text run said 9,
+but one was luck: a message too short to be compressed, so the demo was fixed and rerun.
 `docs/RESULTS.md:5`
 
 **19. What breaks first under load?**
 One collector serves one run. When it is slow, gRPC makes the sensors wait, and after a limit the proxy lets the request through
 and marks the body as cut short. The cost of both sensors was measured on one machine.
-`internal/proxy/sensor/link.go:251`, `internal/collector/collector.go:169`, `internal/proxy/BENCHMARK.md:1`
+`internal/proxy/sensor/link.go:251`, `internal/proxy/sensor/link.go:306`, `internal/collector/collector.go:170`, `internal/proxy/BENCHMARK.md:1`
 
 **20. Did AI write this, and what would you do differently?**
-Say it plainly: AI tools wrote most of the code and tests; I wrote the nested decoder and its streaming tests and can explain
-both. Say so only if it's true on the day you're asked. Differently: fake vendors I wrote myself make an easy target, so next I would test an open-source app
-that I didn't write.
-`internal/match/decoder.go:8`
+Say it plainly: Claude Code agents wrote most of the code and tests, the nested decoder included, directed by the owner, and you can
+walk through how the decoder works from `docs/OWNER_TASK.md`. Differently: fake vendors built alongside the tool make an easy target,
+so next you would test an open-source app written outside this repo.
+`docs/OWNER_TASK.md:1`, `docs/PROGRESS.md:7`
