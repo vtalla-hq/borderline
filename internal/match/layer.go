@@ -18,14 +18,14 @@ type layer struct {
 	s      *scan
 	parent *layer
 	step   string
-	depth  int
 	exact  bool // no guessing on the way here, so its edges are the edges of the sender's text
 
 	win     []byte
 	base    int64     // stream offset of win[0]
 	decoded [512]byte // where a run is decoded to on its way here
-	// undone marks the bytes that were written as an escape. It is nil unless this layer is
-	// its parent without escapes. The parent already handled what no escape touches.
+	// undone has the last character of the escape for each byte that was written as one, or 0.
+	// It is nil unless this layer is its parent without escapes. The parent already handled
+	// what no escape touches.
 	undone []byte
 
 	// The next position in win for each search.
@@ -35,6 +35,8 @@ type layer struct {
 	inflating *inflater
 	escapes   [2]unescaper
 	runs      [2]runner
+	handed    []handover // runs this layer is to go on with
+	passed    []handover // runs that a layer below is to go on with, once it is at the escape
 }
 
 func (l *layer) reset() {
@@ -43,6 +45,7 @@ func (l *layer) reset() {
 	l.declared, l.inflating = nil, nil
 	l.escapes = [2]unescaper{{step: StepJSON, sign: '\\'}, {step: StepPercent, sign: '%'}}
 	l.runs = [2]runner{{kind: &base64Runs}, {kind: &hexRuns}}
+	l.handed, l.passed = l.handed[:0], l.passed[:0]
 }
 
 // child opens a layer inside l, or reports why it can't and returns nil.
@@ -51,7 +54,7 @@ func (l *layer) child(step string) *layer {
 	switch {
 	case s.stopped:
 		return nil
-	case l.depth >= MaxDepth:
+	case l.depth() >= MaxDepth:
 		s.gap(l, GapLimit, tooDeep())
 		return nil
 	case s.open >= maxOpenLayers:
@@ -65,10 +68,17 @@ func (l *layer) child(step string) *layer {
 	} else {
 		c = &layer{}
 	}
-	c.s, c.parent, c.step, c.depth = s, l, step, l.depth+1
+	c.s, c.parent, c.step = s, l, step
 	c.exact = l.exact && step != StepBase64 && step != StepBase64URL && step != StepHex
 	c.reset()
 	return c
+}
+
+func (l *layer) depth() (n int) {
+	for ; l.parent != nil; l = l.parent {
+		n++
+	}
+	return n
 }
 
 func (l *layer) steps() []string {
@@ -110,6 +120,9 @@ func (l *layer) write(p, undone []byte) {
 // close handles what is left and gives the layer back.
 func (l *layer) close() {
 	l.process(true)
+	for _, h := range append(l.handed, l.passed...) {
+		closeAll(h.out[:]) // a limit was hit
+	}
 	if l.parent != nil {
 		l.s.open--
 		l.s.free = append(l.s.free, l)
@@ -124,10 +137,14 @@ func (l *layer) process(last bool) {
 	l.search(limit)
 	l.inflate(limit, last)
 	for i := range l.escapes {
-		l.unescape(&l.escapes[i], limit, last)
+		l.openEscapes(&l.escapes[i], limit)
 	}
+	// Before the layers without escapes get these bytes, so that a run can be handed to them.
 	for i := range l.runs {
 		l.decodeRuns(&l.runs[i], limit, last)
+	}
+	for i := range l.escapes {
+		l.unescape(&l.escapes[i], limit, last)
 	}
 	l.findEdges(limit, last)
 	if l.s.multipart {
@@ -150,7 +167,12 @@ func (l *layer) process(last bool) {
 // touched reports whether an escape was undone in win[from:to]. Without one, the parent
 // layer has the same bytes and has handled them.
 func (l *layer) touched(from, to int) bool {
-	return l.undone == nil || bytes.IndexByte(l.undone[max(0, from):min(len(l.undone), to)], 1) >= 0
+	return l.undone == nil || firstMark(l.undone[max(0, from):min(len(l.undone), to)]) >= 0
+}
+
+// firstMark finds the first byte of undone that is not 0.
+func firstMark(undone []byte) int {
+	return slices.IndexFunc(undone, func(c byte) bool { return c != 0 })
 }
 
 func (l *layer) search(limit int) {
@@ -195,19 +217,25 @@ type unescaper struct {
 
 const longestEscape = len(`\ud83d\ude00`)
 
+func (l *layer) openEscapes(u *unescaper, limit int) {
+	if u.out != nil {
+		return
+	}
+	// Look through the whole window, so that the new layer starts well before the escape.
+	if l.firstEscape(u, u.at) >= 0 {
+		u.out = l.child(u.step)
+	}
+	if u.out == nil {
+		u.at = limit
+		return
+	}
+	u.out.base, u.out.undone = l.base, []byte{}
+	u.at = 0
+}
+
 func (l *layer) unescape(u *unescaper, limit int, last bool) {
 	if u.out == nil {
-		// Look through the whole window, so that the new layer starts well before the escape.
-		i := l.firstEscape(u, u.at)
-		if i >= 0 {
-			u.out = l.child(u.step)
-		}
-		if u.out == nil {
-			u.at = limit
-			return
-		}
-		u.out.base, u.out.undone = l.base, []byte{}
-		u.at = 0
+		return
 	}
 	for u.at < limit {
 		n := bytes.IndexByte(l.win[u.at:limit], u.sign)
@@ -231,7 +259,9 @@ func (l *layer) unescape(u *unescaper, limit int, last bool) {
 			} else {
 				size = utf8.EncodeRune(b[:], text)
 			}
-			u.out.write(append(u.out.decoded[:0], b[:size]...), ones[:size])
+			l.handDown(u)
+			mark := l.win[u.at+n-1]
+			u.out.write(append(u.out.decoded[:0], b[:size]...), []byte{mark, mark, mark, mark}[:size])
 			u.at += n
 		} else {
 			u.out.write(l.win[u.at:u.at+1], zeros[:1])
@@ -243,10 +273,7 @@ func (l *layer) unescape(u *unescaper, limit int, last bool) {
 	}
 }
 
-var (
-	zeros [1024]byte
-	ones  = [utf8.UTFMax]byte{1, 1, 1, 1}
-)
+var zeros [1024]byte
 
 // firstEscape finds an escape that is really one: new in this layer, and in text. Compressed
 // bytes contain things like \n by chance.

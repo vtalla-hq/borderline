@@ -268,6 +268,41 @@ func TestDecoderCostDoesNotGrowWithMarkers(t *testing.T) {
 	}
 }
 
+// The first escape in a base64 text can come at any distance from its start. What stands on
+// both sides belongs together: here it is one gzip stream.
+func TestDecoderReadsBase64WithALateEscape(t *testing.T) {
+	f := customers(t)
+	normal, small := decoder(t, f.Markers()).(*Decoder), decoder(t, f.Markers()).(*Decoder)
+	small.window = 8 * small.look
+	for _, m := range []*Decoder{normal, small} {
+		// The base64 of percent-encoded text has a slash only where every third byte is a
+		// question mark. So write one of them as itself, at the place the test wants.
+		zipped := url.QueryEscape(string(gz(append(random(7, m.window), f.People[0].Email...))))
+		zipped = strings.ReplaceAll(zipped, "~", "%7E")
+		for _, eighths := range []int{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 12, 20} {
+			at := eighths * m.window / 8 / 4 * 3
+			at += strings.Index(zipped[at:], "%3F")
+			plain := b64([]byte("aa"[:(5-at%3)%3] + zipped[:at] + "?" + zipped[at+3:]))
+			slashes := bytes.ReplaceAll(inJSON(plain), []byte("/"), []byte(`\/`))
+			for shape, body := range map[string][]byte{
+				"form":              form(plain),
+				"form, not first":   append([]byte("a=%20&"), form(plain)...),
+				"JSON":              slashes,
+				"JSON, not first":   append([]byte(`{"a":"\n"}`), slashes...),
+				"JSON in JSON":      inString(slashes),
+				"JSON in form":      form(slashes),
+				"form in JSON":      inString(append([]byte{'"'}, form(plain)...)),
+				"percent-encoded 2": form(form(plain)),
+			} {
+				res := scanBytes(t, m, Input{Part: Body}, body)
+				if len(res.Hits) != 1 || len(res.Gaps) != 0 {
+					t.Errorf("window %d, %s, escape after %d: hits %v, gaps %v", m.window, shape, bytes.IndexByte(plain, '/'), hitFields(res), res.Gaps)
+				}
+			}
+		}
+	}
+}
+
 func TestDecoderGzipMarkNeedsAMethod(t *testing.T) {
 	m := decoder(t, customers(t).Markers())
 	for body, gaps := range map[string]int{

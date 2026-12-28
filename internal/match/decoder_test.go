@@ -346,6 +346,7 @@ func TestDecoderBoundsHostileWork(t *testing.T) {
 		{"short words", fill("abcdefgh "), false},
 		{"gzip marks", fill(string(nothing[:10])), false},
 		{"zlib marks", fill("\"x\x9c"), false},
+		{"zlib marks among plus signs", fill("%22x%9c++++++++"), false},
 		{"backslashes", fill(`\\`), true},
 		{"percent signs", fill("%25"), false},
 		{"both kinds of escape", fill(`%5C\\%25\u0025`), false},

@@ -1,6 +1,10 @@
 package match
 
-import "bytes"
+import (
+	"bytes"
+	"math"
+	"slices"
+)
 
 const notInRun = 0xff
 
@@ -38,7 +42,7 @@ type runMode int
 const (
 	between   runMode = iota
 	decoding          // out is being fed
-	duplicate         // the parent decodes this run, unless an escape turns up in it
+	duplicate         // the parent decodes this run, as far as no escape turns up in it
 	passing           // not for this layer
 )
 
@@ -58,15 +62,34 @@ type runDecoder struct {
 	n    uint
 }
 
+// handover is a run that was being decoded when it came to an escape. Only the layer in which
+// that escape is undone knows how the run goes on, so that layer gets the decoders.
+type handover struct {
+	at   int64 // offset in the layer
+	kind *runKind
+	out  [4]runDecoder
+	line int
+}
+
 const peek = 64
 
 func (l *layer) decodeRuns(r *runner, limit int, last bool) {
 	for r.at < limit {
+		i, next := l.nextHanded(r)
+		if r.at >= next {
+			h := l.handed[i]
+			l.handed = slices.Delete(l.handed, i, i+1)
+			if r.mode == decoding { // from the start of the run, so nothing is missing
+				closeAll(h.out[:])
+				continue
+			}
+			r.mode, r.out, r.line = decoding, h.out, h.line
+		}
 		if r.mode == between {
-			for r.at < limit && r.kind.value[l.win[r.at]] == notInRun {
+			for r.at < min(limit, next) && r.kind.value[l.win[r.at]] == notInRun {
 				r.at++
 			}
-			if r.at == limit || !l.startRun(r, last) {
+			if r.at < min(limit, next) && !l.startRun(r, next, last) {
 				return
 			}
 			continue
@@ -75,21 +98,53 @@ func (l *layer) decodeRuns(r *runner, limit int, last bool) {
 		if !known {
 			end = min(end, limit)
 		}
+		if next > r.at && next <= end {
+			end, known = next, false
+		}
 		if r.mode == duplicate {
-			if i := bytes.IndexByte(l.undone[r.at:end], 1); i >= 0 {
+			if i := firstMark(l.undone[r.at:end]); i >= 0 {
 				r.at, r.mode = r.at+i, between
 				continue
 			}
 		}
 		r.feed(l.win[r.at:end])
 		r.at = end
-		if known {
+		if known && r.mode == decoding && l.escaped(end) {
+			l.passed = append(l.passed, handover{l.base + int64(end), r.kind, r.out, r.line})
+			r.mode = between
+		} else if known {
 			r.finish()
 		}
 	}
 	if last && r.mode != between {
 		r.finish()
 	}
+}
+
+// nextHanded finds the next run of this kind that was handed to the layer.
+func (l *layer) nextHanded(r *runner) (i, at int) {
+	i = slices.IndexFunc(l.handed, func(h handover) bool { return h.kind == r.kind })
+	if i < 0 {
+		return i, math.MaxInt
+	}
+	return i, int(l.handed[i].at - l.base)
+}
+
+// handDown gives the runs that end at the escape u is at to the layer without the escape.
+func (l *layer) handDown(u *unescaper) {
+	l.passed = slices.DeleteFunc(l.passed, func(h handover) bool {
+		if h.at != l.base+int64(u.at) {
+			return false
+		}
+		for _, d := range h.out {
+			if d.to != nil {
+				d.to.parent = u.out
+			}
+		}
+		h.at = u.out.base + int64(len(u.out.win))
+		u.out.handed = append(u.out.handed, h)
+		return true
+	})
 }
 
 // end finds where a run that goes on at i stops. known is false if more bytes are needed to
@@ -114,7 +169,8 @@ func (r *runner) end(b []byte, i, line int, last bool) (end int, known bool) {
 }
 
 // startRun decides what to do with the run at r.at. It returns false to wait for more bytes.
-func (l *layer) startRun(r *runner, last bool) bool {
+// next is where the next run was handed to this layer.
+func (l *layer) startRun(r *runner, next int, last bool) bool {
 	start := r.at
 	end, known := r.end(l.win, start, 0, last)
 	if !known && start > l.s.d.window/2 {
@@ -122,15 +178,18 @@ func (l *layer) startRun(r *runner, last bool) bool {
 	}
 	r.line = 0
 	switch {
+	case next <= end:
+		r.mode = duplicate
 	case known && uint(end-start)*r.kind.bits < uint(l.s.d.index.shortest)*8: //nolint:gosec // end >= start
 		r.at = end // too short to hold a value
-	case !l.touched(start-1, end+1):
+	case !l.touched(start, end+1) && !l.startsInEscape(r.kind, start):
 		r.mode = duplicate
 	case l.escaped(start - 1), known && end-start <= l.s.d.window/4 && l.escaped(end):
 		// Left whole to the layer in which that escape is undone. That layer sees at least
-		// half a window of a run before it decides, so it will notice the escape.
+		// half a window of a run before it decides, so it will notice the escape. A longer run
+		// is decoded here and handed to that layer at the escape.
 		r.mode = passing
-	case l.depth >= MaxDepth:
+	case l.depth() >= MaxDepth:
 		r.mode = passing
 		if r.readable(l.win[start:min(end, start+peek)]) {
 			l.s.gap(l, GapLimit, tooDeep())
@@ -152,6 +211,16 @@ func (l *layer) startRun(r *runner, last bool) bool {
 		}
 	}
 	return true
+}
+
+// startsInEscape reports whether the parent took the end of an escape for the start of this
+// run, or may have: in \nSGVsbG8 the n looks like base64. The quote in \"SGVsbG8 does not.
+func (l *layer) startsInEscape(k *runKind, start int) bool {
+	if start == 0 || l.undone[start-1] == 0 {
+		return false
+	}
+	mark := l.undone[start-1]
+	return mark == '\\' || k.value[mark] != notInRun
 }
 
 // escaped reports whether an escape starts at i that another layer undoes.
@@ -214,13 +283,17 @@ func (d *runDecoder) decode(k *runKind, p, out []byte) int {
 
 func (r *runner) finish() {
 	if r.mode == decoding {
-		for i := range r.out[:r.kind.starts] {
-			if to := r.out[i].to; to != nil {
-				to.close()
-			}
-		}
+		closeAll(r.out[:r.kind.starts])
 	}
 	r.mode = between
+}
+
+func closeAll(out []runDecoder) {
+	for _, d := range out {
+		if d.to != nil {
+			d.to.close()
+		}
+	}
 }
 
 // readable reports whether the start of a run decodes to something that can't be chance.

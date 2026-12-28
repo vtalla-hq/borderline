@@ -73,7 +73,7 @@ func (l *layer) formBytes(from, to int) []byte {
 	if l.step != StepPercent || bytes.IndexByte(b, '+') < 0 {
 		return b
 	}
-	b = bytes.Clone(b)
+	b = bytes.Clone(b[:min(len(b), 1024)]) // the data may end soon, and then the rest is copied again
 	for i, c := range b {
 		if c == '+' && l.undone[from+i] == 0 {
 			b[i] = ' '
