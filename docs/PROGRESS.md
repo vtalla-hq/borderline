@@ -15,3 +15,7 @@ For whoever takes over: read this, then `git log`, and trust only what you re-ru
 ## Log
 
 - 2026-12-27: started from `daeffc0`, CI green, repo private.
+- 2026-12-27: started two agents, told both never to open `demo/` and not to push. Titles in T3 Code:
+  - "Borderline C1: build the decoder" (Opus 5.6 high), owns `internal/match`, `cmd/borderline/main_test.go` and the matcher lines of `run.go`. Task id ends `cf3a233f-614a-4cef-9794-2a68d9de1a7d`.
+  - "Borderline site: lead with the finding" (Gemini 4 Neon high), owns `web/`. Scores live in `web/src/results.ts`; the decoder's entry stays empty until the head has scored it. Task id ends `c0525f39-c022-4d1c-8051-6ca3f4045ab5`.
+- Next for the head: run each agent's checks again, then start a new Opus reviewer for the decoder and an Opus reviewer for the site.
