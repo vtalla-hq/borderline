@@ -20,9 +20,10 @@ export type DemoBankResults = {
   lookalikes: number;
   proxyReadable: number;
   customers: number;
-  durationSeconds: number;
   plaintext: MatcherScore;
   decoder?: MatcherScore;
+  /** What went wrong in the decoder's false alarms. */
+  falseAlarmNote?: string;
 };
 
 export const DEMO_RESULTS: DemoBankResults = {
@@ -30,7 +31,6 @@ export const DEMO_RESULTS: DemoBankResults = {
   lookalikes: 20,
   proxyReadable: 16,
   customers: 5,
-  durationSeconds: 45,
   plaintext: {
     label: 'Plain-text search',
     found: 8,
@@ -48,11 +48,13 @@ export const DEMO_RESULTS: DemoBankResults = {
     found: 15,
     unreadable: 5,
     missed: 0,
-    falseAlarms: 0,
+    falseAlarms: 10,
     findings: 90,
     captures: 155,
     droppedEvents: 0,
     runId: 'r000-d90c38db',
     date: '2026-12-28',
   },
+  falseAlarmNote:
+    'The decoder’s 10 false alarms are one bug: it joined halves of two customers’ addresses. They name the right vendor and the wrong customer.',
 };

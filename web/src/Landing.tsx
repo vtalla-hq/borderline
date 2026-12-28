@@ -130,8 +130,8 @@ export function Landing(props: {
             </pre>
             <p className="lede">
               Creates a throwaway kind cluster, starts a fake bank that leaks on purpose, and prints what left. Needs
-              Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. It took 2 minutes 15
-              seconds on the author’s computer once the images were built. The results page shows how to score the
+              Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. It took 2 minutes 39
+              seconds on the owner’s computer once the images were built. The results page shows how to score the
               report.
             </p>
           </div>
@@ -233,8 +233,8 @@ function ScoreLedger({ results }: { results: DemoBankResults }) {
 
       <p className="fine score-note">
         A proxy can read {results.proxyReadable} of the {total} leaks; the other {unreadableByProxy} skip or refuse it
-        and appear among the unreadable traffic. Each score is one run of about {results.durationSeconds} seconds and says
-        nothing about real applications.{' '}
+        and appear among the unreadable traffic. {d && results.falseAlarmNote} Each score is one run of under a minute and
+        says nothing about real applications.{' '}
         {d ? (
           <>
             Plain-text run <code>{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped, {p.date}); decoder

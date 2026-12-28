@@ -8,8 +8,8 @@ The decoder was scored once on 2026-12-28. **It must not be tuned to the answer 
 |---|---|
 | C1 build the decoder (`internal/match`) | done, `2b54797` |
 | C1 review by a new agent, then fixes and a re-check | done after three rounds, `5d861e3` |
-| C1 score once against the plain-text search (8 of 20) | done: 15 of 20 |
-| Site (`web/`) | score filled in; checks and push next |
+| C1 score once against the plain-text search (8 of 20) | done: 15 of 20, with 10 wrong findings of 90 |
+| Site (`web/`) | live |
 | P1 release check | waits |
 
 ## Log
@@ -40,3 +40,4 @@ The decoder was scored once on 2026-12-28. **It must not be tuned to the answer 
 - After the fixes: race suite 317 pass, 0 skipped, 123 s; other packages and lint clean; the re-checker's own tests rerun by the head. Final 5-minute fuzz running. This was the third and last round. Next: the single scoring run.
 - 2026-12-28: final 5-minute fuzz clean (949,180 runs). The re-checker's CRLF test, rerun by the head: 0 lost, 0 false gaps. **Scored once**: `deploy/demo.sh` from a clean clone of `a189f45`, run r000-d90c38db, 155 captures, 0 dropped, then `python3 demo/answerkey/score.py report.json`: found 15 of 20, seen but not read 5, missed 0, false alarms 0 in 90 findings. The bank, vendors, driver and scorer are unchanged since the baseline run at `874749e`. The report's sha256 starts `0896968b9111`; it is in WSL at `~/borderline-score/report.json`.
 - Next: site checks with the real score, a second look by a new agent, push, CI, live page, fresh-clone test, last history scan.
+- 2026-12-28: pushed `50a080c`; the site is live. A fresh clone of it passes `go test -race -count=1 ./...` with a database. Final check by a new Neon agent: its own script gives the same 15, 5 and 0. It also found that **10 of the 90 findings join halves of two customers' addresses** (leak L05), which `score.py` doesn't notice. The head confirmed it from the report. Published as 10 false alarms in README, RESULTS, DEFEND, the walkthrough and the site. Not fixed, because the decoder must not change after its score. Also corrected: 17 moved line links, "both sensors" (the proxy alone was measured), the demo's running time.

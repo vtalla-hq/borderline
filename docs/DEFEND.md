@@ -8,7 +8,7 @@ moved, search for the function name.
 **1. What does this do, in one sentence?**
 It plants fake customers in a Kubernetes test app, watches what leaves, and reports which personal field went to which vendor,
 and probably in which country.
-`README.md:5`
+`README.md:3`
 
 **2. Isn't reading decrypted traffic dangerous?**
 Yes, so it refuses to start unless a person has labelled the namespace as a test system. Code that reads traffic needs a `Pass`,
@@ -46,7 +46,7 @@ In windows. The end of each window is searched again with the next one, so a val
 
 **9. How does the decoder handle a value inside gzip inside base64 inside JSON?**
 Each layer is a streaming sliding window. The root layer sees the base64 run in the JSON string and opens four child layers (offsets 0 to 3, because four base64 characters make three bytes); if JSON escapes sit inside the run, an unescape layer undoes them and takes over the decoder. Offset 0 emits raw gzip bytes (`1f 8b 08`), which an `iter.Pull` coroutine decompresses into a `gzip` child layer where the Wu-Manber index finds the value. Four caps bound one scan: `MaxDepth` (8 layers), 256 open layers, `MaxDecodedBytes` (64 MiB decompressed, with 256 bytes charged per stream), and a child-layer work budget; hitting a cap records `limit_reached`, stops decoding, and still scans the raw body.
-`internal/match/decoder.go:89`, `internal/match/runs.go:166`, `internal/match/inflate.go:212`, `internal/match/inflate.go:348`, `docs/OWNER_TASK.md:5`
+`internal/match/decoder.go:93`, `internal/match/runs.go:166`, `internal/match/inflate.go:212`, `internal/match/inflate.go:348`, `docs/OWNER_TASK.md:5`
 
 **10. What does the tool do when it can't read something?**
 It says so, as loudly as for a leak. Unread traffic, a dead sensor or lost events all make the run "incomplete".
@@ -91,14 +91,15 @@ Quebec's Law 25 is about data leaving Quebec. Data sent to Ontario has left Queb
 ## Proof, limits and hindsight
 
 **18. How good is it?**
-The decoder found 15 of 20 planted leaks, listed the other 5 as unread, missed none, and raised no false alarms. A plain-text search
-found 8 and missed 7. Each is one short run on a demo bank built for the test, so it isn't a rate for real apps. An earlier plain-text run said 9,
+The decoder found 15 of 20 planted leaks, listed the other 5 as unread, and missed none. A plain-text search found 8 and missed 7.
+But 10 of the decoder's 90 findings were wrong: it joined halves of two customers' addresses. That bug was found after the score, so it
+is published and not fixed. Each is one short run on a demo bank built for the test, so it isn't a rate for real apps. An earlier plain-text run said 9,
 but one was luck: a message too short to be compressed, so the demo was fixed and rerun.
 `docs/RESULTS.md:5`
 
 **19. What breaks first under load?**
 One collector serves one run. When it is slow, gRPC makes the sensors wait, and after a limit the proxy lets the request through
-and marks the body as cut short. The cost of both sensors was measured on one machine.
+and marks the body as cut short. The cost of the proxy was measured on one machine.
 `internal/proxy/sensor/link.go:251`, `internal/proxy/sensor/link.go:306`, `internal/collector/collector.go:170`, `internal/proxy/BENCHMARK.md:1`
 
 **20. Did AI write this, and what would you do differently?**

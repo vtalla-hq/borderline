@@ -11,7 +11,9 @@ A demo bank with 20 planted leaks and 20 harmless lookalikes, all fake, was sear
 | Leaks found | 8 of 20 | **15 of 20** |
 | Seen as traffic that could not be read | 5 | 5 |
 | Missed without a word | 7 | **0** |
-| False alarms | 0 in 45 findings | 0 in 90 findings |
+| False alarms | 0 in 45 findings | **10 in 90 findings** |
+
+The 10 false alarms are one bug: an address sent in two halves was also joined with halves from other customers. They name the right service, vendor and field, and the wrong customer.
 
 Each column is one run of under a minute with 5 fake customers. The bank was built for this test, so this says nothing about real applications. [docs/RESULTS.md](docs/RESULTS.md) has the details.
 
@@ -37,7 +39,7 @@ It reports "left Quebec" and "left Canada" as separate facts, since data sent to
 
 ## Try it
 
-`make demo` creates a throwaway cluster on your computer, starts a fake bank that leaks on purpose, and prints what left. It needs Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. It took 2 minutes 15 seconds on the author's computer, with the images already built once. Part of the output, all of it made up:
+`make demo` creates a throwaway cluster on your computer, starts a fake bank that leaks on purpose, and prints what left. It needs Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. It took 2 minutes 39 seconds on the owner's computer, with the images already built once. Part of the output, all of it made up:
 
 | Field | From | To | Left Quebec | Left Canada |
 |---|---|---|---|---|

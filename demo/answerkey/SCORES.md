@@ -32,6 +32,8 @@ found 15/20, seen but not read 5, missed 0
 of the 16 a proxy can read: found 15
 findings 90, false alarms 0
 
+The scorer doesn't check the customer. 10 of the 15 joined findings for L05 mix two customers; see `docs/RESULTS.md`.
+
 ## 2026-12-27, commit 874749e
 
 run r000-bf569421, matcher plaintext, verdict leaks_found
