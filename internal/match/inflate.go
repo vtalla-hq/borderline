@@ -46,7 +46,7 @@ func (l *layer) inflate(limit int, last bool) {
 				continue
 			}
 		}
-		l.inflateAt += l.inflating.feed(l.win[l.inflateAt:limit])
+		l.inflateAt += l.inflating.feed(l.formBytes(l.inflateAt, limit))
 		if l.inflating.ended {
 			l.inflating = nil
 		}
@@ -55,6 +55,22 @@ func (l *layer) inflate(limit int, last bool) {
 		l.inflating.finish()
 		l.inflating = nil
 	}
+}
+
+// formBytes returns win[from:to] for decompressing. In percent-encoded binary data, a plus
+// sign that is not escaped stands for a space.
+func (l *layer) formBytes(from, to int) []byte {
+	b := l.win[from:to]
+	if l.step != StepPercent || bytes.IndexByte(b, '+') < 0 {
+		return b
+	}
+	b = bytes.Clone(b)
+	for i, c := range b {
+		if c == '+' && l.undone[from+i] == 0 {
+			b[i] = ' '
+		}
+	}
+	return b
 }
 
 // undoDeclared handles the outermost Content-Encoding, if the sender named one.
@@ -81,7 +97,7 @@ func (l *layer) openAt(i int) bool {
 	switch {
 	case body && bytes.HasPrefix(b, gzipMagic[:2]), start && bytes.HasPrefix(b, gzipMagic), gzipHeader(b):
 		return l.open(StepGzip, true, nil)
-	case !start && l.win[i-1] != '=' && l.win[i-1] != '"' && l.win[i-1] != '\n':
+	case !start && (i == 0 || l.win[i-1] != '=' && l.win[i-1] != '"' && l.win[i-1] != '\n'):
 		return false // the marks below are too short to trust just anywhere
 	case len(b) >= 2 && b[0] == 'x' && (b[1] == 0x01 || b[1] == 0x5e || b[1] == 0x9c || b[1] == 0xda):
 		return l.open(StepZlib, body && b[1] != '^', nil)
@@ -194,42 +210,48 @@ func (f *inflater) run() {
 	f.to.close()
 }
 
-var gzipReaders, zlibReaders sync.Pool // each holds 40 KB of tables and history
+// decompressor is reused, because each holds 40 KB of tables and history.
+type decompressor struct {
+	gzip gzip.Reader
+	zlib io.ReadCloser // nil until needed
+	buf  [4096]byte
+}
+
+var decompressors = sync.Pool{New: func() any { return &decompressor{} }}
 
 func (f *inflater) inflate() error {
+	d := decompressors.Get().(*decompressor)
+	defer decompressors.Put(d)
 	if f.to.step == StepZlib {
 		// Content-Encoding: deflate means zlib, but some senders leave its header out.
 		if err := f.wait(); err != nil {
 			return err
 		}
 		if f.src[0]&0x0f != 8 {
-			return f.copy(flate.NewReader(f))
+			return f.copy(flate.NewReader(f), d.buf[:])
 		}
-		z, err := f.openZlib()
+		var err error
+		if d.zlib == nil {
+			d.zlib, err = zlib.NewReader(f)
+		} else {
+			err = d.zlib.(zlib.Resetter).Reset(f, nil)
+		}
 		if err != nil {
 			return err
 		}
-		defer zlibReaders.Put(z)
-		return f.copy(z)
+		return f.copy(d.zlib, d.buf[:])
 	}
-
-	z, ok := gzipReaders.Get().(*gzip.Reader)
-	if !ok {
-		z = &gzip.Reader{}
-	}
-	defer gzipReaders.Put(z)
 	for {
-		if err := z.Reset(f); err != nil {
+		if err := d.gzip.Reset(f); err != nil {
 			return err
 		}
-		z.Multistream(false) // so that whatever follows the last member is left alone
-		if err := f.copy(z); err != nil || f.s.stopped {
+		d.gzip.Multistream(false) // so that whatever follows the last member is left alone
+		if err := f.copy(&d.gzip, d.buf[:]); err != nil || f.s.stopped {
 			return err
 		}
-		if err := f.wait(); err != nil {
-			if errors.Is(err, io.EOF) {
-				return nil
-			}
+		if err := f.wait(); errors.Is(err, io.EOF) {
+			return nil
+		} else if err != nil {
 			return err
 		}
 		if f.src[0] != gzipMagic[0] {
@@ -238,20 +260,12 @@ func (f *inflater) inflate() error {
 	}
 }
 
-func (f *inflater) openZlib() (io.Reader, error) {
-	if z, ok := zlibReaders.Get().(zlib.Resetter); ok {
-		return z.(io.Reader), z.Reset(f, nil)
-	}
-	return zlib.NewReader(f)
-}
-
 // copy moves everything r returns into the new layer. It is what stops a bomb: all
 // decompression of a scan is counted in one place, whatever layer it happens in.
-func (f *inflater) copy(r io.Reader) error {
-	var buf [4096]byte
+func (f *inflater) copy(r io.Reader, buf []byte) error {
 	f.s.inflated += openCost
 	for {
-		n, err := r.Read(buf[:])
+		n, err := r.Read(buf)
 		f.out += int64(n)
 		f.s.inflated += int64(n)
 		if f.s.ctx.Err() != nil {

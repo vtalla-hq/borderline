@@ -21,8 +21,9 @@ type layer struct {
 	depth  int
 	exact  bool // no guessing on the way here, so its edges are the edges of the sender's text
 
-	win  []byte
-	base int64 // stream offset of win[0]
+	win     []byte
+	base    int64     // stream offset of win[0]
+	decoded [512]byte // where a run is decoded to on its way here
 	// undone marks the bytes that were written as an escape. It is nil unless this layer is
 	// its parent without escapes. The parent already handled what no escape touches.
 	undone []byte
@@ -37,7 +38,9 @@ type layer struct {
 }
 
 func (l *layer) reset() {
-	*l = layer{s: l.s, parent: l.parent, step: l.step, depth: l.depth, exact: l.exact, win: l.win[:0]}
+	l.win, l.base, l.undone = l.win[:0], 0, nil
+	l.searched, l.inflateAt, l.edgeAt = 0, 0, 0
+	l.declared, l.inflating = nil, nil
 	l.escapes = [2]unescaper{{step: StepJSON, sign: '\\'}, {step: StepPercent, sign: '%'}}
 	l.runs = [2]runner{{kind: &base64Runs}, {kind: &hexRuns}}
 }
@@ -56,9 +59,11 @@ func (l *layer) child(step string) *layer {
 		return nil
 	}
 	s.open++
-	c := &layer{}
+	var c *layer
 	if n := len(s.free); n > 0 {
 		c, s.free = s.free[n-1], s.free[:n-1]
+	} else {
+		c = &layer{}
 	}
 	c.s, c.parent, c.step, c.depth = s, l, step, l.depth+1
 	c.exact = l.exact && step != StepBase64 && step != StepBase64URL && step != StepHex
@@ -83,7 +88,7 @@ func (l *layer) write(p, undone []byte) {
 			return
 		}
 		s.work += int64(len(p))
-		if s.work > MaxDecodedBytes+workFactor*(s.read+s.inflated) {
+		if s.work > MaxDecodedBytes+workPerBodyByte*s.read+workPerInflatedByte*s.inflated {
 			s.limit(l, "too many possible decodings")
 			return
 		}
@@ -221,7 +226,14 @@ func (l *layer) unescape(u *unescaper, limit int, last bool) {
 			break
 		}
 		if text, n := undo(l.win[u.at:], u.sign); n > 0 {
-			u.out.write(text, ones[:len(text)])
+			var b [utf8.UTFMax]byte
+			size := 1
+			if u.sign == '%' {
+				b[0] = byte(text) //nolint:gosec // two hex digits, a byte and not a character
+			} else {
+				size = utf8.EncodeRune(b[:], text)
+			}
+			u.out.write(append(u.out.decoded[:0], b[:size]...), ones[:size])
 			u.at += n
 		} else {
 			u.out.write(l.win[u.at:u.at+1], zeros[:1])
@@ -253,32 +265,34 @@ func (l *layer) firstEscape(u *unescaper, from int) int {
 	}
 }
 
-// undo reads the escape b starts with. n is its length, or 0 if it isn't one.
-func undo(b []byte, sign byte) (text []byte, n int) {
+// undo reads the escape b starts with: a character for \, a byte for %. n is the length of
+// the escape, or 0 if it isn't one.
+func undo(b []byte, sign byte) (v rune, n int) {
 	if len(b) < 2 {
-		return nil, 0
+		return 0, 0
 	}
 	if sign == '%' {
-		v, ok := hexNumber(b[1:], 2)
-		return []byte{byte(v)}, map[bool]int{true: 3}[ok] //nolint:gosec // two hex digits
+		if v, ok := hexNumber(b[1:], 2); ok {
+			return v, 3
+		}
+		return 0, 0
 	}
 	if i := strings.IndexByte(`"\/bfnrt`, b[1]); i >= 0 {
-		return []byte{"\"\\/\b\f\n\r\t"[i]}, 2
+		return rune("\"\\/\b\f\n\r\t"[i]), 2
 	}
 	if b[1] != 'u' {
-		return nil, 0
+		return 0, 0
 	}
 	v, ok := hexNumber(b[2:], 4)
 	if !ok {
-		return nil, 0
+		return 0, 0
 	}
-	n = 6
 	if v >= 0xd800 && v < 0xdc00 && len(b) >= longestEscape && b[6] == '\\' && b[7] == 'u' {
 		if low, ok := hexNumber(b[8:], 4); ok && low >= 0xdc00 && low < 0xe000 {
-			v, n = (v-0xd800)<<10+(low-0xdc00)+0x10000, longestEscape
+			return (v-0xd800)<<10 + (low - 0xdc00) + 0x10000, longestEscape
 		}
 	}
-	return utf8.AppendRune(nil, v), n
+	return v, 6
 }
 
 func hexNumber(b []byte, digits int) (v rune, ok bool) {

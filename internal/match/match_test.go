@@ -62,6 +62,14 @@ func b64(b []byte) []byte    { return []byte(base64.StdEncoding.EncodeToString(b
 func b64url(b []byte) []byte { return []byte(base64.RawURLEncoding.EncodeToString(b)) }
 func hx(b []byte) []byte     { return []byte(hex.EncodeToString(b)) }
 
+// mime is base64 with a line break every 76 characters.
+func mime(b []byte) (out []byte) {
+	for line := range slices.Chunk(b64(b), 76) {
+		out = append(append(out, line...), "\r\n"...)
+	}
+	return out
+}
+
 // inJSON puts b in a string value.
 func inJSON(b []byte) []byte {
 	out, err := json.Marshal(map[string]any{"level": "info", "event": map[string]any{"payload": string(b)}})

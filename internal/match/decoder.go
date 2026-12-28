@@ -17,10 +17,12 @@ const (
 	minWindow = 16 << 10
 	// maxOpenLayers bounds memory: each open layer holds at most one window.
 	maxOpenLayers = 256
-	// workFactor bounds time. Undoing base64, hex or escapes never makes text longer, but
-	// each run is tried at several starting points, and those could branch at every level.
-	workFactor = 16
-	maxGaps    = 64
+	// These bound time. Undoing base64, hex or escapes never makes text longer, but each run
+	// is tried at several starting points, and those could branch at every level. So all
+	// layers together may hold this many times the body and what was decompressed from it.
+	workPerBodyByte     = 16
+	workPerInflatedByte = 4
+	maxGaps             = 64
 )
 
 // Decoder finds markers under gzip, zlib, base64, base64url, hex, percent encoding and JSON

@@ -142,12 +142,13 @@ func (l *layer) addPiece(at int, tail, stream bool) {
 	if len(s.parts) >= maxPieces || !stream && len(s.parts) >= maxPieces*3/4 {
 		return
 	}
-	p := piece{
+	stream = stream && l.exact
+	if slices.ContainsFunc(s.parts, func(o piece) bool { return o.tail == tail && o.stream == stream && o.text == string(b) }) {
+		return
+	}
+	s.parts = append(s.parts, piece{
 		from: origin{s.in.Workload, s.in.Destination, s.in.Part, strings.ToLower(s.in.HeaderName)},
-		id:   s.in.CaptureID, tail: tail, stream: stream && l.exact,
+		id:   s.in.CaptureID, tail: tail, stream: stream,
 		text: string(b), steps: l.steps(), offset: l.base + int64(from),
-	}
-	if !slices.ContainsFunc(s.parts, func(o piece) bool { return o.tail == tail && o.stream == p.stream && o.text == p.text }) {
-		s.parts = append(s.parts, p)
-	}
+	})
 }

@@ -52,18 +52,13 @@ type runner struct {
 }
 
 type runDecoder struct {
-	to   *layer // nil when a limit was hit
+	to   *layer // nil when a limit was hit, or nothing long enough would come out
 	skip int
 	bits uint32
 	n    uint
 }
 
-const (
-	// A run cut by an escape within this many characters is left to the layer in which that
-	// escape is undone. It has to be less than half a window, which that layer always sees.
-	cutByEscape = 4096
-	peek        = 64
-)
+const peek = 64
 
 func (l *layer) decodeRuns(r *runner, limit int, last bool) {
 	for r.at < limit {
@@ -131,7 +126,9 @@ func (l *layer) startRun(r *runner, last bool) bool {
 		r.at = end // too short to hold a value
 	case !l.touched(start-1, end+1):
 		r.mode = duplicate
-	case l.escaped(start - 1), known && end-start <= cutByEscape && l.escaped(end):
+	case l.escaped(start - 1), known && end-start <= l.s.d.window/4 && l.escaped(end):
+		// Left whole to the layer in which that escape is undone. That layer sees at least
+		// half a window of a run before it decides, so it will notice the escape.
 		r.mode = passing
 	case l.depth >= MaxDepth:
 		r.mode = passing
@@ -148,7 +145,10 @@ func (l *layer) startRun(r *runner, last bool) bool {
 			}
 		}
 		for i := range r.kind.starts {
-			r.out[i] = runDecoder{to: l.child(step), skip: i}
+			r.out[i] = runDecoder{skip: i}
+			if !known || uint(end-start-i)*r.kind.bits >= uint(l.s.d.index.shortest)*8 { //nolint:gosec // see above
+				r.out[i].to = l.child(step)
+			}
 		}
 	}
 	return true
@@ -180,15 +180,18 @@ func (r *runner) feed(p []byte) {
 		return
 	}
 	for i := range r.out[:r.kind.starts] {
-		if d := &r.out[i]; d.to != nil {
-			d.decode(r.kind, p, func(b []byte) { d.to.write(b, nil) })
+		d := &r.out[i]
+		for rest := p; d.to != nil && len(rest) > 0; {
+			k := min(len(rest), len(d.to.decoded)) // decoding never makes it longer
+			d.to.write(d.to.decoded[:d.decode(r.kind, rest[:k], d.to.decoded[:])], nil)
+			rest = rest[k:]
 		}
 	}
 }
 
-func (d *runDecoder) decode(k *runKind, p []byte, write func([]byte)) {
-	var buf [512]byte
-	n := 0
+// decode returns how many bytes it put in out.
+func (d *runDecoder) decode(k *runKind, p, out []byte) int {
+	bits, n, size := d.bits, d.n, 0
 	for _, c := range p {
 		v := k.value[c]
 		if v == notInRun {
@@ -198,18 +201,15 @@ func (d *runDecoder) decode(k *runKind, p []byte, write func([]byte)) {
 			d.skip--
 			continue
 		}
-		d.bits = d.bits<<k.bits | uint32(v)
-		if d.n += k.bits; d.n < 8 {
-			continue
-		}
-		d.n -= 8
-		buf[n] = byte(d.bits >> d.n) //nolint:gosec // the low byte is what we want
-		if n++; n == len(buf) {
-			write(buf[:])
-			n = 0
+		bits = bits<<k.bits | uint32(v)
+		if n += k.bits; n >= 8 {
+			n -= 8
+			out[size] = byte(bits >> n) //nolint:gosec // the low byte is what we want
+			size++
 		}
 	}
-	write(buf[:n])
+	d.bits, d.n = bits, n
+	return size
 }
 
 func (r *runner) finish() {
@@ -225,7 +225,7 @@ func (r *runner) finish() {
 
 // readable reports whether the start of a run decodes to something that can't be chance.
 func (r *runner) readable(run []byte) bool {
-	ok := false
-	(&runDecoder{}).decode(r.kind, run, func(b []byte) { ok = isText(b) || bytes.HasPrefix(b, gzipMagic) })
-	return ok
+	var out [peek]byte
+	b := out[:(&runDecoder{}).decode(r.kind, run, out[:])]
+	return isText(b) || bytes.HasPrefix(b, gzipMagic)
 }
