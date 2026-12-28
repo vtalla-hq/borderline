@@ -39,6 +39,7 @@ type index struct {
 type halves struct {
 	long    map[string]bool  // each half, and whether the value has minJoined characters
 	lengths map[string][]int // of the halves, by the (up to 3) bytes next to the cut
+	starts  [1 << 16]bool    // the first two of three such bytes, to skip most lookups
 }
 
 func (x *halves) add(text, key string, long bool) {
@@ -46,12 +47,16 @@ func (x *halves) add(text, key string, long bool) {
 	if n := len(text); !slices.Contains(x.lengths[key], n) {
 		x.lengths[key] = append(x.lengths[key], n)
 	}
+	if len(key) == minPiece {
+		x.starts[uint16(key[0])<<8|uint16(key[1])] = true
+	}
 }
 
 func newIndex(markers []people.Marker) (*index, error) {
 	x := &index{at: map[uint16][]int{}, whole: map[string][]*pattern{}}
-	x.befores = halves{map[string]bool{}, map[string][]int{}}
-	x.afters = halves{map[string]bool{}, map[string][]int{}}
+	for _, side := range []*halves{&x.befores, &x.afters} {
+		side.long, side.lengths = map[string]bool{}, map[string][]int{}
+	}
 	var all []*pattern
 	for i, m := range markers {
 		for _, f := range m.Forms {
@@ -190,6 +195,9 @@ func (x *index) cutAt(b []byte, before, stream bool) bool {
 		return b[:n]
 	}
 	for k := min(minPiece, len(b)); k >= shortest; k-- {
+		if key := next(k); k == minPiece && !side.starts[uint16(key[0])<<8|uint16(key[1])] {
+			continue
+		}
 		for _, n := range side.lengths[string(next(k))] {
 			if n <= len(b) {
 				if long, ok := side.long[string(next(n))]; ok && (long || stream) {
