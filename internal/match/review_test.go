@@ -1,6 +1,7 @@
 package match
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vtalla-hq/borderline/internal/people"
 )
@@ -35,6 +37,18 @@ func field(number int, content string) string {
 // attribute is one attribute of an OTLP log record. Field 6, so its first byte is the digit 2.
 func attribute(key, value string) string {
 	return field(6, field(1, key)+field(2, field(1, value)))
+}
+
+func (p pairs) scan(t *testing.T, id, body string) Result {
+	t.Helper()
+	in := p.in
+	in.CaptureID = id
+	return scanBytes(t, p.m, in, []byte(body))
+}
+
+type pairs struct {
+	m  Matcher
+	in Input
 }
 
 func hitFields(r Result) (fields []people.Field) {
@@ -102,6 +116,66 @@ func TestDecoderIgnoresDigitsInsideHexIDs(t *testing.T) {
 	}
 }
 
+// Requests that have nothing to do with each other must not add up to a value.
+func TestDecoderDoesNotJoinUnrelatedText(t *testing.T) {
+	f := customers(t)
+	p := f.People[0]
+	sin, phone := strings.ReplaceAll(p.SIN, " ", ""), people.Forms(people.Phone, p.Phone)[2]
+	body := Input{Workload: "bank", Destination: "v.example", Part: Body}
+	length := Input{Workload: "bank", Destination: "v.example", Part: Header, HeaderName: "Content-Length"}
+	for name, tt := range map[string]struct {
+		in            Input
+		first, second string
+	}{
+		"postal prefix and a random ID":   {body, `{"fsa":"` + p.PostalCode[:3] + `","n":1}`, `{"id":"` + strings.ReplaceAll(p.PostalCode, " ", "")[3:] + `xQb9"}`},
+		"postal prefix in a form":         {body, "fsa=" + p.PostalCode[:3] + "&n=1", "id=" + p.PostalCode[3:] + "&n=1"},
+		"numbers that make a SIN":         {body, `{"code":"` + sin[:3] + `"}`, `{"otp":"` + sin[3:] + `"}`},
+		"numbers that make a phone":       {body, "code=" + phone[:4] + "&a=1", "ref=" + phone[4:] + "&b=2"},
+		"lengths that make a SIN":         {length, sin[:4], sin[4:]},
+		"random tokens that make a value": {body, string(b64([]byte("xx" + p.PostalCode[:4]))), string(b64([]byte(p.PostalCode[4:] + "xxxx")))},
+	} {
+		for _, order := range [][2]string{{tt.first, tt.second}, {tt.second, tt.first}} {
+			s := pairs{decoder(t, f.Markers()), tt.in}
+			if res := append(s.scan(t, "a", order[0]).Hits, s.scan(t, "b", order[1]).Hits...); len(res) != 0 {
+				t.Errorf("%s: %+v", name, res)
+			}
+		}
+	}
+}
+
+func TestDecoderJoinsHalvesInHeaders(t *testing.T) {
+	f := customers(t)
+	acct := f.People[0].AccountNumber
+	s := pairs{decoder(t, f.Markers()), Input{Workload: "bank", Destination: "v.example", Part: Header, HeaderName: "X-Meta"}}
+	s.scan(t, "a", acct[:6])
+	if res := s.scan(t, "b", acct[6:]); len(res.Hits) != 1 {
+		t.Errorf("%+v", res)
+	}
+}
+
+// A real half must outlive the ordinary requests that come between it and the other half.
+func TestDecoderRemembersHalvesAmongOrdinaryRequests(t *testing.T) {
+	f := customers(t)
+	m := decoder(t, f.Markers())
+	acct := f.People[0].AccountNumber
+	in := Input{CaptureID: "a", Workload: "logger", Destination: "logs.example", Part: Body}
+	scanBytes(t, m, in, []byte("log: "+acct[:7]))
+	r := rand.New(rand.NewPCG(5, 9))
+	for i := range 3000 {
+		for name, value := range map[string]string{
+			"Content-Length": fmt.Sprint(100 + r.IntN(900)), "Accept-Encoding": "gzip", "X-Timestamp": fmt.Sprint(1735300000 + i),
+			"Traceparent": fmt.Sprintf("00-%032x-%016x-01", r.Uint64(), r.Uint64()), "X-Request-Id": fmt.Sprintf("%016x", r.Uint64()),
+		} {
+			in := Input{CaptureID: fmt.Sprint(i), Workload: fmt.Sprint("svc", i%5), Destination: "logs.example", Part: Header, HeaderName: name}
+			scanBytes(t, m, in, []byte(value))
+		}
+	}
+	in.CaptureID = "b"
+	if res := scanBytes(t, m, in, []byte(acct[7:]+" end")); len(res.Hits) != 1 {
+		t.Error("the half was pushed out")
+	}
+}
+
 func TestDecoderReadsHarmlessContentEncodings(t *testing.T) {
 	f := customers(t)
 	m := decoder(t, f.Markers())
@@ -156,6 +230,40 @@ func TestDecoderReadsPartHeadersAcrossWindows(t *testing.T) {
 		}
 		if res := scanBytes(t, m, in, append([]byte(before), part("Content-Encoding: br, gzip\r\n", []byte("hello"))...)); len(res.Gaps) != 1 {
 			t.Fatalf("at %d: brotli not reported", n)
+		}
+	}
+}
+
+func markersOf(t testing.TB, runs int) (ms []people.Marker) {
+	t.Helper()
+	for i := range runs {
+		f, err := people.Generate(fmt.Sprintf("r%03d-9f3ac1d2", i), people.MaxPeople)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ms = append(ms, f.Markers()...)
+	}
+	return ms
+}
+
+// Every street address of every run starts with the same words.
+func TestDecoderCostDoesNotGrowWithMarkers(t *testing.T) {
+	few, many := decoder(t, markersOf(t, 1)), decoder(t, markersOf(t, 50))
+	for _, text := range []string{"rue Imaginaire-", `Imaginaire-"`} {
+		body := gz(bytes.Repeat([]byte(text), (4<<20)/len(text)))
+		took := func(m Matcher) time.Duration {
+			best := time.Hour
+			for range 3 {
+				start := time.Now()
+				scanBytes(t, m, Input{Part: Body, Workload: "w", Destination: "d"}, body)
+				best = min(best, time.Since(start))
+			}
+			return best
+		}
+		a, b := took(few), took(many)
+		t.Logf("%q: %v with 180 markers, %v with 9,000", text, a, b)
+		if b > 4*a {
+			t.Errorf("%q: %v with 180 markers but %v with 9,000", text, a, b)
 		}
 	}
 }

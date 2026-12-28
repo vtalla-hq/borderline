@@ -459,8 +459,10 @@ func TestDecoderJoinsPieces(t *testing.T) {
 		for _, value := range []string{p.AccountNumber, p.Email, p.PostalCode, p.GivenName, p.StreetAddress} {
 			for name, wrap := range map[string]func([]byte) []byte{"text": asIs, "JSON": chunk, "gzip": gz, "base64 in JSON": func(b []byte) []byte { return inJSON(b64(b)) }} {
 				for cut := 1; cut < len(value); cut++ {
-					if name != "text" && name != "gzip" && (cut < minPiece || len(value)-cut < minPiece) {
-						continue // a documented limit
+					// Documented limits. Inside a string, short values are not joined at all: a postal
+					// prefix and a random ID that starts with the other half are no leak.
+					if name != "text" && name != "gzip" && (len(value) < minJoined || cut < minPiece || len(value)-cut < minPiece) {
+						continue
 					}
 					first, second := wrap([]byte("log: "+value[:cut])), wrap([]byte(value[cut:]+" end"))
 					for _, order := range [][2][]byte{{first, second}, {second, first}} {
@@ -530,13 +532,13 @@ func TestDecoderMemoryIsBounded(t *testing.T) {
 		t.Error("a recent piece is gone")
 	}
 	// One request can't fill the memory.
-	before := m.memory.oldest
+	before := m.memory.added
 	var many strings.Builder
 	for i := range 500 {
 		fmt.Fprintf(&many, `{"n":"%d %s"}`, i, value[:7])
 	}
 	send(1, many.String())
-	if got := (m.memory.oldest - before + maxRemembered) % maxRemembered; got == 0 || got > maxPieces {
+	if got := m.memory.added - before; got == 0 || got > maxPieces {
 		t.Errorf("one scan added %d pieces", got)
 	}
 }

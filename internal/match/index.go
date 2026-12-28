@@ -27,18 +27,31 @@ type pattern struct {
 type index struct {
 	shortest, longest int
 	shift             [1 << 16]uint8
-	at                map[uint16][]*pattern // by the pair that gives shift 0
-	// Where a pattern may be cut in two, by the (up to 3) bytes next to the cut.
-	endings, beginnings map[string][]cutPattern
+	// Thousands of street addresses start with the same words. So this holds only the lengths
+	// of the patterns to look for, longest first, by the pair that gives shift 0.
+	at    map[uint16][]int
+	whole map[string][]*pattern // by text
+	// The two sides of a value cut in two.
+	befores, afters halves
 }
 
-type cutPattern struct {
-	*pattern
-	cut int
+// halves are the texts that a value cut in two can leave on one side of the cut.
+type halves struct {
+	long    map[string]bool  // each half, and whether the value has minJoined characters
+	lengths map[string][]int // of the halves, by the (up to 3) bytes next to the cut
+}
+
+func (x *halves) add(text, key string, long bool) {
+	x.long[text] = x.long[text] || long
+	if n := len(text); !slices.Contains(x.lengths[key], n) {
+		x.lengths[key] = append(x.lengths[key], n)
+	}
 }
 
 func newIndex(markers []people.Marker) (*index, error) {
-	x := &index{at: map[uint16][]*pattern{}, endings: map[string][]cutPattern{}, beginnings: map[string][]cutPattern{}}
+	x := &index{at: map[uint16][]int{}, whole: map[string][]*pattern{}}
+	x.befores = halves{map[string]bool{}, map[string][]int{}}
+	x.afters = halves{map[string]bool{}, map[string][]int{}}
 	var all []*pattern
 	for i, m := range markers {
 		for _, f := range m.Forms {
@@ -70,14 +83,15 @@ func newIndex(markers []people.Marker) (*index, error) {
 		for j := 1; j < x.shortest; j++ {
 			pair := uint16(p.text[j-1])<<8 | uint16(p.text[j])
 			x.shift[pair] = min(x.shift[pair], uint8(x.shortest-1-j)) //nolint:gosec // at most 253
-			if j == x.shortest-1 {
-				x.at[pair] = append(x.at[pair], p)
+			if j == x.shortest-1 && !slices.Contains(x.at[pair], len(p.text)) {
+				x.at[pair] = append(x.at[pair], len(p.text))
 			}
 		}
-		for cut := 1; cut < len(p.text); cut++ {
-			before, after := string(p.text[max(0, cut-minPiece):cut]), string(p.text[cut:min(len(p.text), cut+minPiece)])
-			x.endings[before] = append(x.endings[before], cutPattern{p, cut})
-			x.beginnings[after] = append(x.beginnings[after], cutPattern{p, cut})
+		text := string(p.text)
+		x.whole[text] = append(x.whole[text], p)
+		for cut := 1; cut < len(text); cut++ {
+			x.befores.add(text[:cut], text[max(0, cut-minPiece):cut], len(text) >= minJoined)
+			x.afters.add(text[cut:], text[cut:min(len(text), cut+minPiece)], len(text) >= minJoined)
 		}
 	}
 	return x, nil
@@ -95,9 +109,14 @@ func (x *index) find(b []byte, from, limit int, found func(p *pattern, start, en
 			continue
 		}
 		start := e - x.shortest + 1
-		for _, p := range x.at[pair] {
-			if bytes.HasPrefix(b[start:], p.text) && p.standsAlone(b, start, start+len(p.text)) {
-				found(p, start, start+len(p.text))
+		for _, n := range x.at[pair] {
+			if start+n > len(b) {
+				continue
+			}
+			for _, p := range x.whole[string(b[start:start+n])] {
+				if p.standsAlone(b, start, start+n) {
+					found(p, start, start+n)
+				}
 			}
 		}
 		e++
@@ -154,24 +173,28 @@ func (p *pattern) standsAlone(b []byte, start, end int) bool {
 	return true
 }
 
-// endsInPart reports whether b ends with the beginning of a pattern, of at least shortest bytes.
-func (x *index) endsInPart(b []byte, shortest int) bool {
-	for n := min(minPiece, len(b)); n >= shortest; n-- {
-		for _, c := range x.endings[string(b[len(b)-n:])] {
-			if bytes.HasSuffix(b, c.text[:c.cut]) {
-				return true
-			}
-		}
+// cutAt reports whether b has part of a value next to a cut: at its end for the part before
+// the cut, at its start for the part after it. stream is as in piece.
+func (x *index) cutAt(b []byte, before, stream bool) bool {
+	shortest, side := minPiece, &x.afters
+	if stream {
+		shortest = 1
 	}
-	return false
-}
-
-// startsInPart reports whether b starts with the end of a pattern, of at least shortest bytes.
-func (x *index) startsInPart(b []byte, shortest int) bool {
-	for n := min(minPiece, len(b)); n >= shortest; n-- {
-		for _, c := range x.beginnings[string(b[:n])] {
-			if bytes.HasPrefix(b, c.text[c.cut:]) {
-				return true
+	if before {
+		side = &x.befores
+	}
+	next := func(n int) []byte {
+		if before {
+			return b[len(b)-n:]
+		}
+		return b[:n]
+	}
+	for k := min(minPiece, len(b)); k >= shortest; k-- {
+		for _, n := range side.lengths[string(next(k))] {
+			if n <= len(b) {
+				if long, ok := side.long[string(next(n))]; ok && (long || stream) {
+					return true
+				}
 			}
 		}
 	}

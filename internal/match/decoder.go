@@ -53,6 +53,7 @@ func NewDecoder(markers []people.Marker) (Matcher, error) {
 	}
 	d := &Decoder{markers: markers, index: x, look: x.longest + 2*ExcerptContext}
 	d.window = max(minWindow, 8*d.look)
+	d.memory.newest = map[origin]int{}
 	d.buffers.New = func() any { b := make([]byte, 32<<10); return &b }
 	return d, nil
 }
