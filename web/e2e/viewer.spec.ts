@@ -169,3 +169,19 @@ test('landing page fits, passes axe and shows keyboard focus at 360, 390, 768 an
   expect(reduced).toBe('none');
   await fits(page);
 });
+
+test('the border lines wait until they are on screen, then draw and settle', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the same code runs at every width');
+  const line = () =>
+    page.evaluate(() => {
+      const s = getComputedStyle(document.querySelector('.trace-map .stop')!, '::before');
+      return [s.animationName, s.animationPlayState];
+    });
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.reload();
+  await page.waitForTimeout(1000); // longer than the whole drawing takes
+  expect(await line()).toEqual(['trace-draw-x', 'paused']);
+  await page.locator('.trace-map').scrollIntoViewIfNeeded();
+  await page.evaluate(() => scrollTo(0, 900));
+  await expect.poll(line).toEqual(['none', 'running']);
+});

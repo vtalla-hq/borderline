@@ -399,6 +399,18 @@ button.link {
     animation-name: trace-draw-x;
   }
 }
+.trace-waiting .stop::before,
+.trace-waiting .stop::after,
+.trace-waiting .border::before {
+  animation-play-state: paused;
+}
+@media print {
+  .trace-map .stop::before,
+  .trace-map .stop::after,
+  .trace-map .border::before {
+    animation: none !important;
+  }
+}
 
 /* Check it yourself */
 .verify-grid {

@@ -1,4 +1,4 @@
-import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import current from './demo/current.json';
 import { MAX_BYTES, parseReport } from './report';
 import { Route, Routes } from './Route';
@@ -27,14 +27,28 @@ export function Landing(props: {
   const { plaintext: p, decoder: d, plantedLeaks: total } = results;
   const [traceRun, setTraceRun] = useState(0);
   const [tracing, setTracing] = useState(true);
+  const [seen, setSeen] = useState(false);
+  const map = useRef<HTMLDivElement>(null);
+
+  // The map starts below the fold on most screens, so its lines wait until they can be seen.
+  useEffect(() => {
+    if (!('IntersectionObserver' in window)) return setSeen(true);
+    const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), {
+      rootMargin: '0px 0px -20% 0px',
+    });
+    watch.observe(map.current!);
+    return () => watch.disconnect();
+  }, []);
 
   useEffect(() => {
+    if (!seen) return;
     // Drop the animation class once the 700ms trace finishes so resizes or full-page captures don't replay it.
     const done = window.setTimeout(() => setTracing(false), 750);
     return () => window.clearTimeout(done);
-  }, [traceRun]);
+  }, [traceRun, seen]);
 
   const replayTrace = () => {
+    setSeen(true);
     setTracing(true);
     setTraceRun((n) => n + 1);
   };
@@ -80,28 +94,30 @@ export function Landing(props: {
           nobody could read. Solid is confirmed, dashed is likely, dotted is unknown, and a line that stops at a border
           did not cross it.
         </p>
-        <div className={tracing ? 'trace-map trace-animating' : 'trace-map'} key={traceRun}>
-          <Routes firstLabel="Field or traffic">
-            {SAMPLE_LEAKS.map((leak) => (
+        <div ref={map}>
+          <div className={`trace-map${tracing ? ' trace-animating' : ''}${seen ? '' : ' trace-waiting'}`} key={traceRun}>
+            <Routes firstLabel="Field or traffic">
+              {SAMPLE_LEAKS.map((leak) => (
+                <Route
+                  key={leak.fingerprint}
+                  workload={leak.workload}
+                  to={leak.destination}
+                  what={<strong>{fieldName(leak.field)}</strong>}
+                />
+              ))}
               <Route
-                key={leak.fingerprint}
-                workload={leak.workload}
-                to={leak.destination}
-                what={<strong>{fieldName(leak.field)}</strong>}
+                gap
+                workload={SAMPLE_GAP.source.workload}
+                to={SAMPLE_GAP.destination}
+                what={
+                  <>
+                    <strong>{reasonName(SAMPLE_GAP.reason)}</strong>
+                    <span className="small">{SAMPLE_GAP.detail}</span>
+                  </>
+                }
               />
-            ))}
-            <Route
-              gap
-              workload={SAMPLE_GAP.source.workload}
-              to={SAMPLE_GAP.destination}
-              what={
-                <>
-                  <strong>{reasonName(SAMPLE_GAP.reason)}</strong>
-                  <span className="small">{SAMPLE_GAP.detail}</span>
-                </>
-              }
-            />
-          </Routes>
+            </Routes>
+          </div>
         </div>
       </section>
 
