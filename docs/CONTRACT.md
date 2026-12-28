@@ -8,7 +8,7 @@ The lead owns this file, `proto/`, `gen/` and the database schema. Ask for chang
 | Path | Owner | Contents |
 |---|---|---|
 | `proto/`, `gen/`, `docs/CONTRACT.md`, `docs/examples/`, `cmd/borderline/`, `internal/{collector,guard,model,mtls,people,store}/` | lead | shared base |
-| `internal/match/` | **project owner** | the decoder. The interface and plain-text baseline are there already. See `docs/OWNER_TASK.md`. |
+| `internal/match/` | match | the nested decoder and the plain-text baseline. See `docs/OWNER_TASK.md` for a walkthrough. |
 | `demo/` | leaky-app | fake bank and vendors, own Go module |
 | `internal/proxy/`, `internal/ebpf/`, `cmd/borderline-proxy/`, `cmd/borderline-ebpf/` | capture | the two sensors |
 | `internal/geo/`, `internal/report/`, `cmd/borderline/wire.go` | locate | location grading, HTML and PDF report |
@@ -65,7 +65,7 @@ borderline run --namespace bank-test --people 5 --people-out people.json \
 | `--tls-cert`, `--tls-key`, `--tls-client-ca` | empty | mutual TLS. **Required when `--listen` is not a loopback address.** |
 | `--people` | `5` | 1 to 20 |
 | `--people-out` | `people.json` | people file |
-| `--matcher` | `plaintext` | `plaintext` or `decoder`. `decoder` fails until the owner has built it. |
+| `--matcher` | `decoder` | `decoder`, or `plaintext` to compare with a plain-text search |
 | `--duration` | `0` | `0` means until interrupted. Not allowed with a command. |
 | `--sensor-timeout` | `30s` | |
 | `--settle` | `5s` | wait for late traffic |
@@ -191,6 +191,13 @@ The collector calls `Scan` once for the URL, once per header and once for the bo
 `Hit.Steps` lists the layers that were undone, outermost at the left. Allowed values: `gzip`, `zlib`, `base64`, `base64url`, `hex`, `percent`, `json`, `form`, `multipart`. Empty means no decoding was needed. The plain-text baseline always gives an empty list.
 
 The baseline reports compressed bodies as gaps. It cannot tell that a base64 string hides something, so its reports carry that limit in `notice`.
+
+The default `decoder` matcher (`internal/match/decoder.go`) enforces these rules and limits:
+
+- **Digit and boundary rule** (`internal/match/index.go`): in text, a value that starts or ends with a digit is ignored if another digit touches it, except a phone number's leading `1` or `001`. In binary data such as protobuf, one or two touching digits are allowed (because field tags and lengths can be ASCII digits), and three or more are rejected. All-digit values are also ignored after `0.` or inside a hex run of 16 or more characters. A six-character postal code without a space is ignored between letters or digits.
+- **Limits** (`internal/match/match.go`, `internal/match/decoder.go`, `internal/match/layer.go`, `internal/match/inflate.go`): `MaxDepth` is 8 nested layers; `MaxDecodedBytes` is 64 MiB of decompressed output per `Scan` (each gzip member or zlib stream also charges 256 bytes); at most 256 layers may be open at once; and total bytes pushed into child layers are capped at `MaxDecodedBytes + 16 * bodyBytes + 4 * inflatedBytes`. Hitting a limit records `GapLimit` (`limit_reached`), stops further decoding for that scan, and keeps searching the raw body. At most 64 distinct gaps are kept per scan.
+- **Split values** (`internal/match/join.go`): halves are remembered per `(workload, destination, part, header)` in a 4,096-entry ring (at most 64 pieces per scan) and joined across two requests arriving in either order, including inside complete encodings. Requests without a known workload or destination are not remembered. Outside the start and end of a raw body (in JSON strings, form values, URLs and headers), only values of at least 12 characters with both halves at least 3 characters are joined.
+- **Known misses without a gap** (`internal/match/decoder.go`): beyond Section 4's exclusions, the decoder misses without a gap: unannounced raw deflate, brotli or snappy; zlib, zstd or zip not starting a layer, line, form value or quoted string; zlib damaged before 32 bytes of varied text (or under 32 bytes written as characters); quoted-printable outside multipart, UTF-16 without a charset, JSON byte arrays, base32, base85, HTML entities, hex with separators, base64 with spaces or non-multiple-of-4 line wraps, mixed JSON and percent escapes in one value, escapes within 8 bytes of binary data, and values starting right after a backslash in base64; and values cut across three or more requests, across line breaks or `aws-chunked` chunk boundaries, mid-encoding, or below the split-value length thresholds.
 
 ## 7. Location (Go)
 

@@ -37,7 +37,7 @@ make demo
 [demo.sh](demo.sh) creates a cluster, starts the fake bank, installs Borderline, prints the leaks and deletes the cluster. The full report is in `report.json`. To do it by hand, follow the script. Two things to know:
 
 - Repeat the step that makes the bank trust the proxy's CA whenever the proxy restarts.
-- Set `matcher: decoder` in `sample/demo-bank.yaml` once the decoder exists. Until then the plain-text search is used, and compressed bodies show up as not read.
+- `sample/demo-bank.yaml` uses `matcher: decoder`, which is also the default. Set `matcher: plaintext` to compare with a plain-text search, where compressed bodies show up as not read.
 
 ## In GitHub Actions
 
