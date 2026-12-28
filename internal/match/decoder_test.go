@@ -187,6 +187,7 @@ func TestDecoderReportsWhatItCannotRead(t *testing.T) {
 
 // Images, encrypted data and random tokens must not fill the report with gaps.
 func TestDecoderIsQuietAboutRandomData(t *testing.T) {
+	t.Parallel()
 	m := decoder(t, customers(t).Markers())
 	r := rand.New(rand.NewPCG(3, 4))
 	binary := make([]byte, 1<<20)
@@ -282,8 +283,27 @@ func TestDecoderFindsValuesAcrossWindows(t *testing.T) {
 	}
 }
 
+// What stands just before a value matters too, also when a window begins between the two.
+func TestDecoderKeepsWhatComesBefore(t *testing.T) {
+	f := customers(t)
+	m := decoder(t, f.Markers()).(*Decoder)
+	account := f.People[0].AccountNumber
+	context := string(noise(ExcerptContext-1)) + " "
+	for before := m.window - 3*m.look; before < m.window+m.look; before++ {
+		dots := strings.Repeat(".", before)
+		if res := scanBytes(t, m, Input{Part: Body}, []byte(dots+"7"+account+dots)); len(res.Hits) != 0 {
+			t.Fatalf("at %d: digits inside a longer number were reported", before)
+		}
+		res := scanBytes(t, m, Input{Part: Body}, []byte(dots+context+account+dots))
+		if len(res.Hits) != 1 || res.Hits[0].Excerpt != context+account+dots[:ExcerptContext] {
+			t.Fatalf("at %d: %+v", before, res.Hits)
+		}
+	}
+}
+
 // One budget for everything: neither of these reaches the limit alone.
 func TestDecoderSharesOneBudget(t *testing.T) {
+	t.Parallel()
 	m := decoder(t, customers(t).Markers())
 	half := inJSON(b64(gz(make([]byte, MaxDecodedBytes*5/8))))
 	if res := scanBytes(t, m, Input{Part: Body}, half); len(res.Gaps) != 0 {
@@ -296,6 +316,7 @@ func TestDecoderSharesOneBudget(t *testing.T) {
 
 // The body itself is still searched after a limit.
 func TestDecoderSearchesOnAfterABomb(t *testing.T) {
+	t.Parallel()
 	f := customers(t)
 	bomb := inJSON(b64(gz(make([]byte, MaxDecodedBytes+1))))
 	res := scanBytes(t, decoder(t, f.Markers()), Input{Part: Body}, append(bomb, f.People[0].Email...))
@@ -399,12 +420,21 @@ func (f readerFunc) Read(p []byte) (int, error) { return f(p) }
 
 // A bomb must not keep a cancelled scan busy.
 func TestDecoderCancelsInsideABomb(t *testing.T) {
-	ctx, cancel := context.WithCancel(t.Context())
+	m := decoder(t, customers(t).Markers())
 	bomb := gz(make([]byte, MaxDecodedBytes))
+	start := time.Now()
+	scanBytes(t, m, Input{Part: Body}, bomb)
+	whole := time.Since(start)
+
+	ctx, cancel := context.WithCancel(t.Context())
 	body := readerFunc(func(p []byte) (int, error) { cancel(); return copy(p, bomb), io.EOF })
-	d := decoder(t, customers(t).Markers())
-	if _, err := d.Scan(ctx, Input{Part: Body, Body: body}); !errors.Is(err, context.Canceled) {
+	start = time.Now()
+	if _, err := m.Scan(ctx, Input{Part: Body, Body: body}); !errors.Is(err, context.Canceled) {
 		t.Errorf("%v", err)
+	}
+	// One read holds a quarter of the bomb. Stopping at once takes next to nothing.
+	if took := time.Since(start); took > whole/10 {
+		t.Errorf("a cancelled scan ran for %v; a whole one takes %v", took, whole)
 	}
 }
 
@@ -455,17 +485,18 @@ func TestDecoderJoinsPieces(t *testing.T) {
 		a, b          Input
 		first, second []byte
 	}{
-		"other destination":  {with("a", nil), with("b", func(in *Input) { in.Destination = "other.example" }), first, second},
-		"other sender":       {with("a", nil), with("b", func(in *Input) { in.Workload = "web" }), first, second},
-		"unknown sender":     {with("a", func(in *Input) { in.Workload = "" }), with("b", func(in *Input) { in.Workload = "" }), first, second},
-		"other part":         {with("a", func(in *Input) { in.Part = URL }), with("b", nil), first, second},
-		"other header":       {with("a", func(in *Input) { in.Part, in.HeaderName = Header, "X-A" }), with("b", func(in *Input) { in.Part, in.HeaderName = Header, "X-B" }), first, second},
-		"same request":       {with("a", nil), with("a", nil), first, second},
-		"text after a half":  {with("a", nil), with("b", nil), append(first, " and"...), second},
-		"text before a half": {with("a", nil), with("b", nil), first, append([]byte("and "), second...)},
-		"longer number":      {with("a", nil), with("b", nil), first, []byte(p.AccountNumber[7:] + "1")},
-		"number before":      {with("a", nil), with("b", nil), []byte("log: 1" + p.AccountNumber[:7]), second},
-		"a digit in a list":  {with("a", nil), with("b", nil), chunk([]byte(p.AccountNumber[:11])), chunk([]byte(p.AccountNumber[11:]))},
+		"other destination":      {with("a", nil), with("b", func(in *Input) { in.Destination = "other.example" }), first, second},
+		"other sender":           {with("a", nil), with("b", func(in *Input) { in.Workload = "web" }), first, second},
+		"unknown sender":         {with("a", func(in *Input) { in.Workload = "" }), with("b", func(in *Input) { in.Workload = "" }), first, second},
+		"other part":             {with("a", func(in *Input) { in.Part = URL }), with("b", nil), first, second},
+		"other header":           {with("a", func(in *Input) { in.Part, in.HeaderName = Header, "X-A" }), with("b", func(in *Input) { in.Part, in.HeaderName = Header, "X-B" }), first, second},
+		"same request":           {with("a", nil), with("a", nil), first, second},
+		"text after a half":      {with("a", nil), with("b", nil), append(first, " and"...), second},
+		"text before a half":     {with("a", nil), with("b", nil), first, append([]byte("and "), second...)},
+		"longer number":          {with("a", nil), with("b", nil), first, []byte(p.AccountNumber[7:] + "1")},
+		"number before":          {with("a", nil), with("b", nil), []byte("log: 1" + p.AccountNumber[:7]), second},
+		"a digit after a string": {with("a", nil), with("b", nil), chunk([]byte(p.AccountNumber[:11])), []byte(p.AccountNumber[11:] + " end")},
+		"a digit in a list":      {with("a", nil), with("b", nil), chunk([]byte(p.AccountNumber[:11])), chunk([]byte(p.AccountNumber[11:]))},
 	} {
 		t.Run(name, func(t *testing.T) {
 			m := decoder(t, f.Markers())
