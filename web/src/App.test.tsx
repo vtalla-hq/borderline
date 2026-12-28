@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -122,13 +122,8 @@ it('shows a long report in steps and still jumps to an entry further down', asyn
 });
 
 it('leads with the plain-text score, fake-data notice, trace routes and check links when decoder is absent', async () => {
-  expect(DEMO_RESULTS.decoder).toBeUndefined();
-  expect(DEMO_RESULTS.plaintext.found + DEMO_RESULTS.plaintext.unreadable + DEMO_RESULTS.plaintext.missed).toBe(
-    DEMO_RESULTS.plantedLeaks,
-  );
-
   const user = userEvent.setup();
-  render(<App />);
+  render(<App results={{ ...DEMO_RESULTS, decoder: undefined }} />);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
     '8 of 20 planted leaks found. 5 left unread. 7 missed.',
   );
@@ -158,6 +153,22 @@ it('leads with the plain-text score, fake-data notice, trace routes and check li
   expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Leaks found');
   await user.click(screen.getByRole('button', { name: 'Overview' }));
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('8 of 20 planted leaks found');
+  expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+});
+
+it('counts every planted leak once in each shipped score', () => {
+  for (const s of [DEMO_RESULTS.plaintext, DEMO_RESULTS.decoder])
+    if (s) expect(s.found + s.unreadable + s.missed).toBe(DEMO_RESULTS.plantedLeaks);
+});
+
+it('opens a file dropped outside the main text, and shows a problem with it at the top', async () => {
+  render(<App />);
+  const drop = (file: File) => fireEvent.drop(screen.getByText(/^Borderline/, { selector: '.brand' }), { dataTransfer: { files: [file] } });
+  expect(drop(new File(['nope'], 'bad.json'))).toBe(false); // the browser must not open the file itself
+  expect(await screen.findByText(/Could not open bad.json/)).toBeInTheDocument();
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 0);
+  drop(asFile(rawCurrent()));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Leaks found' })).toHaveFocus();
 });
 
 it('shows a side-by-side score comparison once a decoder score is provided', () => {
@@ -173,13 +184,12 @@ it('shows a side-by-side score comparison once a decoder score is provided', () 
       captures: 160,
       droppedEvents: 0,
       runId: 'r001-deadbeef',
-      commit: 'abc1234',
       date: '2026-12-28',
     },
   };
   render(<App results={withDecoder} />);
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-    '14 of 20 planted leaks found with the decoder, against 8 with plain text.',
+    '14 of 20 planted leaks found. 4 left unread. 2 missed. Plain text found 8.',
   );
   const table = screen.getByRole('table');
   expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([

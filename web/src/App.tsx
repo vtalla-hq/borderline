@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import current from './demo/current.json';
 import earlier from './demo/earlier.json';
 import { Landing } from './Landing';
@@ -20,12 +20,36 @@ export function App({ results = DEMO_RESULTS }: { results?: DemoBankResults } = 
   const [error, setError] = useState<{ name: string; message: string } | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
+  const opened = useRef(false);
+
   // The screen changes completely, so move focus (and the scroll position) to its heading.
   useEffect(() => {
-    if (!main) return;
+    if (main) opened.current = true;
+    if (!opened.current) return; // the page has only just loaded
     window.scrollTo(0, 0);
     heading.current?.focus({ preventScroll: true });
   }, [main]);
+
+  // The message is at the top, and the file may have been dropped far below it.
+  useEffect(() => {
+    if (error) window.scrollTo(0, 0);
+  }, [error]);
+
+  // On the window, because a file dropped beside a smaller target makes the browser leave the page.
+  useEffect(() => {
+    const over = (e: DragEvent) => e.preventDefault();
+    const drop = (e: DragEvent) => {
+      e.preventDefault();
+      const file = e.dataTransfer?.files[0];
+      if (file) void open(file, show);
+    };
+    window.addEventListener('dragover', over);
+    window.addEventListener('drop', drop);
+    return () => {
+      window.removeEventListener('dragover', over);
+      window.removeEventListener('drop', drop);
+    };
+  }, []);
 
   const show = (opened: Opened) => {
     setMain(opened);
@@ -47,11 +71,6 @@ export function App({ results = DEMO_RESULTS }: { results?: DemoBankResults } = 
     }
   };
   const demo = (data: unknown, name: string): Opened => ({ report: parseReport(data), name, demo: true });
-  const drop = (e: DragEvent) => {
-    e.preventDefault();
-    const file = e.dataTransfer.files[0];
-    if (file) void open(file, show);
-  };
 
   return (
     <div className="sheet">
@@ -113,7 +132,7 @@ export function App({ results = DEMO_RESULTS }: { results?: DemoBankResults } = 
       ) : (
         <Landing
           results={results}
-          onDrop={drop}
+          headingRef={heading}
           fileButton={<FileButton primary label="Open a report" onFile={(f) => open(f, show)} />}
           onOpenDemo={() => show(demo(current, 'demo report'))}
         />

@@ -383,25 +383,25 @@ button.link {
 .trace-map .route > :nth-child(5) { --col-delay: 180ms; }
 .trace-map .route > :nth-child(6) { --col-delay: 225ms; }
 
-.trace-animating .stop::before,
-.trace-animating .border::before {
+.trace-map .route:not([data-trace='done']) .stop::before,
+.trace-map .route:not([data-trace='done']) .border::before {
   width: 3px;
   animation: trace-draw-y 220ms var(--ease-out) calc(var(--row-delay, 0ms) + var(--col-delay, 0ms)) backwards;
 }
-.trace-animating .stop::after {
+.trace-map .route:not([data-trace='done']) .stop::after {
   animation: trace-dot 180ms var(--ease-out) calc(var(--row-delay, 0ms) + var(--col-delay, 0ms) + 80ms) backwards;
 }
 @media (min-width: 62rem) {
-  .trace-animating .stop::before,
-  .trace-animating .border::before {
+  .trace-map .route:not([data-trace='done']) .stop::before,
+  .trace-map .route:not([data-trace='done']) .border::before {
     width: auto;
     height: 3px;
     animation-name: trace-draw-x;
   }
 }
-.trace-waiting .stop::before,
-.trace-waiting .stop::after,
-.trace-waiting .border::before {
+.trace-map .route:not([data-trace]) .stop::before,
+.trace-map .route:not([data-trace]) .stop::after,
+.trace-map .route:not([data-trace]) .border::before {
   animation-play-state: paused;
 }
 @media print {
@@ -409,6 +409,11 @@ button.link {
   .trace-map .stop::after,
   .trace-map .border::before {
     animation: none !important;
+  }
+  .tally-cell,
+  .swatch,
+  .button.primary {
+    print-color-adjust: exact;
   }
 }
 
@@ -461,9 +466,9 @@ button.link {
   .button:active {
     transform: none;
   }
-  .trace-animating .stop::before,
-  .trace-animating .border::before,
-  .trace-animating .stop::after {
+  .trace-map .route:not([data-trace='done']) .stop::before,
+  .trace-map .route:not([data-trace='done']) .border::before,
+  .trace-map .route:not([data-trace='done']) .stop::after {
     animation: none;
   }
   .replay {

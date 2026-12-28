@@ -13,7 +13,6 @@ export type MatcherScore = {
   captures: number;
   droppedEvents: number;
   runId: string;
-  commit: string;
   date: string;
 };
 
@@ -44,7 +43,6 @@ export const DEMO_RESULTS: DemoBankResults = {
     captures: 155,
     droppedEvents: 0,
     runId: 'r000-bf569421',
-    commit: '874749e',
     date: '2026-12-27',
   },
 };

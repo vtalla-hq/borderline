@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 import current from './demo/current.json';
 import { MAX_BYTES, parseReport } from './report';
 import { Route, Routes } from './Route';
@@ -19,52 +19,51 @@ const SAMPLE_GAP = demoReport.unreadable.find((u) => u.reason === 'bypassed_prox
 
 export function Landing(props: {
   results: DemoBankResults;
-  onDrop: (e: DragEvent) => void;
+  headingRef: Ref<HTMLHeadingElement>;
   fileButton: ReactNode;
   onOpenDemo: () => void;
 }) {
   const { results } = props;
   const { plaintext: p, decoder: d, plantedLeaks: total } = results;
   const [traceRun, setTraceRun] = useState(0);
-  const [tracing, setTracing] = useState(true);
-  const [seen, setSeen] = useState(false);
   const map = useRef<HTMLDivElement>(null);
 
-  // The map starts below the fold on most screens, so its lines wait until they can be seen.
+  // Each row waits until it can be seen, because most of the map starts below the fold.
+  // Finished rows are marked, or a resize would draw them again.
   useEffect(() => {
-    if (!('IntersectionObserver' in window)) return setSeen(true);
-    const watch = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setSeen(true), {
-      rootMargin: '0px 0px -20% 0px',
-    });
-    watch.observe(map.current!);
-    return () => watch.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!seen) return;
-    // Drop the animation class once the 700ms trace finishes so resizes or full-page captures don't replay it.
-    const done = window.setTimeout(() => setTracing(false), 750);
-    return () => window.clearTimeout(done);
-  }, [traceRun, seen]);
-
-  const replayTrace = () => {
-    setSeen(true);
-    setTracing(true);
-    setTraceRun((n) => n + 1);
-  };
+    const rows = map.current!.querySelectorAll<HTMLElement>('.route');
+    if (!('IntersectionObserver' in window)) return rows.forEach((row) => (row.dataset.trace = 'done'));
+    const timers: number[] = [];
+    const watch = new IntersectionObserver(
+      (entries) => {
+        for (const { isIntersecting, target } of entries) {
+          if (!isIntersecting) continue;
+          watch.unobserve(target);
+          (target as HTMLElement).dataset.trace = 'drawing';
+          timers.push(window.setTimeout(() => ((target as HTMLElement).dataset.trace = 'done'), 750));
+        }
+      },
+      { threshold: 0.6 },
+    );
+    rows.forEach((row) => watch.observe(row));
+    return () => {
+      watch.disconnect();
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, [traceRun]);
 
   return (
-    <main className="landing" onDragOver={(e) => e.preventDefault()} onDrop={props.onDrop}>
+    <main className="landing">
       <section className="hero" aria-labelledby="landing-title">
         <div className="hero-copy">
-          <h1 id="landing-title">
+          <h1 id="landing-title" ref={props.headingRef} tabIndex={-1}>
             {d
-              ? `${d.found} of ${total} planted leaks found with the decoder, against ${p.found} with plain text.`
+              ? `${d.found} of ${total} planted leaks found. ${d.unreadable} left unread. ${d.missed} missed. Plain text found ${p.found}.`
               : `${p.found} of ${total} planted leaks found. ${p.unreadable} left unread. ${p.missed} missed.`}
           </h1>
           <p className="lede">
             Borderline tests the claim “your data stays in Canada”. It plants fake customers in a Kubernetes app,
-            watches what leaves the cluster, and reports which field went to which vendor and where. Quebec and Canada
+            watches what leaves the cluster, and reports which field went to which vendor, and probably where. Quebec and Canada
             are graded separately, and traffic it cannot read is reported as unreadable, never passed as clear.
           </p>
           <div className="actions">
@@ -85,17 +84,17 @@ export function Landing(props: {
       <section className="trace-section" aria-labelledby="trace-title">
         <div className="section-bar">
           <h2 id="trace-title">How Borderline maps traffic across borders</h2>
-          <button type="button" className="replay" onClick={replayTrace}>
+          <button type="button" className="replay" onClick={() => setTraceRun((n) => n + 1)}>
             Replay trace
           </button>
         </div>
         <p className="lede">
-          Four invented routes from the synthetic demo report. Red lines carry a planted field; blue lines mark traffic
-          nobody could read. Solid is confirmed, dashed is likely, dotted is unknown, and a line that stops at a border
-          did not cross it.
+          Four invented routes, not from the scored run. Red lines carry a planted field; blue lines mark traffic
+          Borderline could not read. Solid is confirmed, dashed is likely, dotted is unknown, and a line that stops at a border
+          probably did not cross it.
         </p>
         <div ref={map}>
-          <div className={`trace-map${tracing ? ' trace-animating' : ''}${seen ? '' : ' trace-waiting'}`} key={traceRun}>
+          <div className="trace-map" key={traceRun}>
             <Routes firstLabel="Field or traffic">
               {SAMPLE_LEAKS.map((leak) => (
                 <Route
@@ -131,8 +130,9 @@ export function Landing(props: {
             </pre>
             <p className="lede">
               Creates a throwaway kind cluster, starts a fake bank that leaks on purpose, and prints what left. Needs
-              Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. Took 2 minutes 15 seconds
-              once images were built.
+              Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. It took 2 minutes 15
+              seconds on the author’s computer once the images were built. The results page shows how to score the
+              report.
             </p>
           </div>
           <div>
@@ -233,7 +233,8 @@ function ScoreLedger({ results }: { results: DemoBankResults }) {
 
       <p className="fine score-note">
         A proxy can read {results.proxyReadable} of the {total} leaks; the other {unreadableByProxy} skip or refuse it
-        and appear among the unreadable traffic.{' '}
+        and appear among the unreadable traffic. Each score is one run of about {results.durationSeconds} seconds and says
+        nothing about real applications.{' '}
         {d ? (
           <>
             Plain-text run <code>{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped, {p.date}); decoder
