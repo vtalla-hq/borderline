@@ -6,10 +6,10 @@ For whoever takes over: read this, then `git log`, and trust only what you re-ru
 
 | Step | State |
 |---|---|
-| C1 build the decoder (`internal/match`) | in progress |
-| C1 review by a new agent, then fixes and a re-check | next |
+| C1 build the decoder (`internal/match`) | done, `2b54797` |
+| C1 review by a new agent, then fixes and a re-check | in progress |
 | C1 score once against the plain-text search (8 of 20) | waits for the review |
-| Site (`web/`) | in progress |
+| Site (`web/`) | reviewed and fixed; waits for the score |
 | P1 release check | waits |
 
 ## Log
@@ -21,3 +21,5 @@ For whoever takes over: read this, then `git log`, and trust only what you re-ru
 - Next for the head: run each agent's checks again, then start a new Opus reviewer for the decoder and an Opus reviewer for the site.
 - 2026-12-27: site agent finished; the head reran build, unit and e2e tests (pass) and made the border lines wait until they are on screen. Next for the site: Opus review ("Borderline site: review"), then fixes, then push. Commit `af90805` has a cut-off subject ("Lead"); reword it before the push, once no agent is running.
 - 2026-12-27: Opus reviewed the site (11 findings, 4 of them high or clear bugs). All fixed by the head; 41 unit tests and 16 e2e tests pass (2 phone copies skip by design). The site is held back from pushing until the decoder is scored, because its text says the decoder is still being built. When filling in `web/src/results.ts`, take screenshots at 390 and 1440 px and have the result re-checked.
+- 2026-12-27: decoder built. The head's own rerun at `2b54797`: `go test -race -count=1 -v ./internal/match` 296 pass, 0 skipped, 142 s; other packages pass; lint 0 issues. Two reviewers started on private copies: "Borderline C1: Opus review of the decoder" and "Borderline C1: Neon second review of the decoder". The head is repeating the 5-minute fuzz.
+- To do after the review: README lines about the decoder, `deploy/README.md`, `OWNER_TASK.md` as a walkthrough, `DEFEND.md` questions 9, 18 and 20, `FuzzDecoder` in CI and the Makefile, several `Content-Encoding` headers in `collector.go`, `matcher: decoder` in `deploy/sample/demo-bank.yaml`.
