@@ -31,3 +31,4 @@ For whoever takes over: read this, then `git log`, and trust only what you re-ru
   - Keep: a planted name or email inside a longer word still counts, since CONTRACT.md section 4 asks for byte-for-byte matches and the values are unique.
   - Keep, documented: zlib in the middle of binary data, and a value cut in three.
   - Next: the Opus review, then one agent fixes everything together.
+- 2026-12-27: Opus review: 7 bugs, among them silent misses in protobuf (OTLP) logs that the plain-text search finds, and false leaks from joining unrelated requests. Tests: WSL `~/borderline-c1-review/internal/match/c1_*_test.go`. "Borderline C1: fix the review findings" (a new Opus agent) is fixing those, the fuzz failure and Neon's two; it owns `internal/match`. After it: a fresh re-check by a new agent (round 2 of at most 3), then the single scoring run.
