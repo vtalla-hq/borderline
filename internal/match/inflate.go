@@ -109,7 +109,7 @@ func (l *layer) openAt(i int) bool {
 	start := l.base == 0 && i == 0
 	body := start && l.parent == nil && l.s.in.Part == Body
 	switch {
-	case body && bytes.Equal(b, gzipMagic[:2]), start && bytes.HasPrefix(b, gzipMagic), gzipHeader(b):
+	case body && bytes.Equal(b, gzipMagic[:2]), start && l.exact && bytes.HasPrefix(b, gzipMagic), gzipHeader(b):
 		return l.open(StepGzip, true, nil)
 	case !start && (i == 0 || l.win[i-1] != '=' && l.win[i-1] != '"' && l.win[i-1] != '\n'):
 		return false // the marks below are too short to trust just anywhere
@@ -160,7 +160,7 @@ func (l *layer) asCharacters(b []byte) bool {
 	switch {
 	case gzipHeader(raw):
 		name = "gzip"
-	case raw[0] == 'x' && len(raw) > 1 && odd > 2 && (raw[1] == 0x01 || raw[1] == '^' || raw[1] == 0x8b || raw[1] == 0x9c || raw[1] == 0xda):
+	case raw[0] == 'x' && len(raw) >= 32 && odd > 2 && (raw[1] == 0x01 || raw[1] == '^' || raw[1] == 0x8b || raw[1] == 0x9c || raw[1] == 0xda):
 		name = "zlib"
 	case bytes.HasPrefix(raw, []byte(unreadable[0].magic)):
 		name = unreadable[0].name
@@ -172,9 +172,10 @@ func (l *layer) asCharacters(b []byte) bool {
 }
 
 // gzipHeader checks every fixed bit of a gzip header, so that random bytes hardly ever pass.
+// The last byte is the system it was made on; Apple uses 19.
 func gzipHeader(b []byte) bool {
 	return len(b) >= 10 && bytes.HasPrefix(b, gzipMagic) && b[3] < 0x20 &&
-		(b[8] == 0 || b[8] == 2 || b[8] == 4) && (b[9] <= 13 || b[9] == 255)
+		(b[8] == 0 || b[8] == 2 || b[8] == 4) && (b[9] <= 19 || b[9] == 255)
 }
 
 var errStopped = errors.New("scan stopped")

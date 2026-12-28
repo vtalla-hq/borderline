@@ -40,7 +40,8 @@ const (
 //     in base64 that is one part of a longer path;
 //   - formats with nothing to know them by, when no header names them: raw deflate as in SAML
 //     redirects, brotli, snappy;
-//   - zlib that is damaged or cut off before 32 bytes of text came out.
+//   - zlib that is damaged or cut off before 32 bytes of text came out, and less than 32 bytes
+//     of zlib that were written as characters.
 //
 // Encodings:
 //   - quoted-printable, except that a multipart body gets a gap. So also in base64 mail;

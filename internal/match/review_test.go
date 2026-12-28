@@ -327,6 +327,16 @@ func TestDecoderGzipMarkNeedsAMethod(t *testing.T) {
 	if res := scanBytes(t, m, Input{Part: Body, ContentEncoding: "gzip"}, []byte("\x1f\x8b\x00\x00\x01\x02")); len(res.Gaps) != 1 {
 		t.Errorf("declared: %v", res.Gaps)
 	}
+	// One in four million random tokens starts with these three bytes.
+	if res := scanBytes(t, m, Input{Part: Body}, inJSON(b64([]byte("\x1f\x8b\x08\xe7 a random token")))); len(res.Gaps) != 0 {
+		t.Errorf("token: %v", res.Gaps)
+	}
+	// Made on a Mac, and not at the start of the body.
+	apple := gz([]byte(strings.Repeat("synthetic record ", 20) + customers(t).People[0].Email))
+	apple[9] = 19
+	if res := scanBytes(t, m, Input{Part: Body}, append([]byte{0, 0, 0, 1, 2}, apple...)); len(res.Hits) != 1 {
+		t.Errorf("Apple: %+v", res)
+	}
 }
 
 // Compressed bytes that became characters can't be undone here, but they must not pass as clean.
@@ -372,6 +382,7 @@ func TestDecoderReportsCompressedBytesWrittenAsCharacters(t *testing.T) {
 		`{"q":"x^2 + y^2","r":"x\u0001","name":"x\u00dan\u00e9"}`,
 		`{"name":"xÚnico día é mañana, señor çà et là où ça"}`,
 		`{"name":"x^日本語日本語日本語"}`,
+		`{"n":"785e0112031405160718"}`, // a number that is x^ and control characters in hex
 		inString("x^2\n\tx\x01\x02 and so on, in plain ASCII and with a é"),
 	} {
 		if res := scanBytes(t, m, Input{Part: Body}, []byte(body)); len(res.Gaps) != 0 {
