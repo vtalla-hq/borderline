@@ -155,8 +155,8 @@ func (l *layer) touched(from, to int) bool {
 
 func (l *layer) search(limit int) {
 	l.s.d.index.find(l.win, l.searched, limit, func(p *pattern, start, end int) {
-		// An escape a few bytes ahead matters too: in %20999012345678 the 20 is not a number.
-		if l.touched(start-4, end+1) {
+		// An escape nearby matters too: in %20999012345678 the 20 is not a number.
+		if l.touched(start-nearby, end+nearby) {
 			l.s.hit(p.marker, newHit(p, l.steps(), l.base+int64(start), l.win, start, end))
 		}
 	})
@@ -309,7 +309,8 @@ func hexNumber(b []byte, digits int) (v rune, ok bool) {
 	return v, true
 }
 
-// isText accepts UTF-8 without control characters. The ends may cut a character in two.
+// isText accepts UTF-8 without control characters, except the one that starts a colour in
+// a terminal. The ends may cut a character in two.
 func isText(b []byte) bool {
 	for i := 0; i < utf8.UTFMax-1 && len(b) > 0 && !utf8.RuneStart(b[0]); i++ {
 		b = b[1:]
@@ -319,7 +320,7 @@ func isText(b []byte) bool {
 		if r == utf8.RuneError && n == 1 {
 			return !utf8.FullRune(b)
 		}
-		if r < ' ' && r != '\n' && r != '\r' && r != '\t' || r == 0x7f {
+		if r < ' ' && r != '\n' && r != '\r' && r != '\t' && r != '\x1b' || r == 0x7f {
 			return false
 		}
 		b = b[n:]

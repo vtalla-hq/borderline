@@ -104,25 +104,48 @@ func (x *index) find(b []byte, from, limit int, found func(p *pattern, start, en
 	}
 }
 
+// nearby is how far around a match standsAlone looks. Every match has this much context.
+const nearby = 2 * ExcerptContext
+
+// shortestID is the length of a span ID. "acc" or "due" next to an account number is a word.
+const shortestID = 16
+
 // standsAlone tells a value from the same digits or letters inside something longer.
 func (p *pattern) standsAlone(b []byte, start, end int) bool {
-	if isDigit(b[end-1]) && end < len(b) && isDigit(b[end]) {
+	from := max(0, start-nearby)
+	around := b[from:min(len(b), end+nearby)]
+	before, after := 0, 0 // digits
+	for isDigit(b[start]) && before < 4 && start-before > 0 && isDigit(b[start-before-1]) {
+		before++
+	}
+	for isDigit(b[end-1]) && after < 3 && end+after < len(b) && isDigit(b[end+after]) {
+		after++
+	}
+	// +15145550142 is the usual way to send a phone number. The 1 is the country code.
+	if code := string(b[start-before : start]); p.field == people.Phone && (code == "1" || code == "001") {
+		before = 0
+	}
+	// In protobuf and the like, a digit next to the value can be the tag or the length of a
+	// field, one byte each. Three digits can't.
+	if most := max(before, after); most > 2 || most > 0 && isText(around) {
 		return false
 	}
-	if isDigit(b[start]) {
-		i := start
-		for i > 0 && start-i < 4 && isDigit(b[i-1]) {
-			i--
-		}
-		// +15145550142 is the usual way to send a phone number. The 1 is the country code.
-		code := string(b[i:start])
-		if code != "" && (p.field != people.Phone || code != "1" && code != "001") {
+	if p.number {
+		// The digits of a fraction such as 0.999012345678.
+		if start >= 2 && string(b[start-2:start]) == "0." && (start == 2 || !isAlnum(b[start-3])) {
 			return false
 		}
-	}
-	// The digits of a fraction such as 0.999012345678.
-	if p.number && start >= 2 && string(b[start-2:start]) == "0." && (start == 2 || !isAlnum(b[start-3])) {
-		return false
+		// Part of an ID such as deadbeef999012345678cafe.
+		first, last := start-from, end-from
+		for first > 0 && isHex(around[first-1]) {
+			first--
+		}
+		for last < len(around) && isHex(around[last]) {
+			last++
+		}
+		if last-first >= shortestID && (first == 0 || !isAlnum(around[first-1])) && (last == len(around) || !isAlnum(around[last])) {
+			return false
+		}
 	}
 	// Six letters and digits do turn up by chance in a long base64 text.
 	if p.field == people.PostalCode && len(p.text) == 6 && start > 0 && end < len(b) && isAlnum(b[start-1]) && isAlnum(b[end]) {
@@ -155,5 +178,6 @@ func (x *index) startsInPart(b []byte, shortest int) bool {
 	return false
 }
 
+func isHex(c byte) bool   { return hexRuns.value[c] != notInRun }
 func isDigit(c byte) bool { return '0' <= c && c <= '9' }
 func isAlnum(c byte) bool { return isDigit(c) || 'a' <= c|0x20 && c|0x20 <= 'z' }
