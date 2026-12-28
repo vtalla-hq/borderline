@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import current from './demo/current.json';
 import earlier from './demo/earlier.json';
-import { MAX_BYTES, parseReport, readReportFile, ReportError, type Report } from './report';
+import { Landing } from './Landing';
+import { parseReport, readReportFile, ReportError, type Report } from './report';
 import { ReportView } from './ReportView';
+import { DEMO_RESULTS, type DemoBankResults } from './results';
 import { visible } from './text';
 
 type Opened = { report: Report; name: string; demo: boolean };
@@ -12,7 +14,7 @@ const NOTICE =
   'This is a technical test, not legal advice. A location is where a network address appears to be, ' +
   'not where a vendor stores data. This test cannot show that an app is safe or complies with a law.';
 
-export function App() {
+export function App({ results = DEMO_RESULTS }: { results?: DemoBankResults } = {}) {
   const [main, setMain] = useState<Opened | null>(null);
   const [other, setOther] = useState<Opened | null>(null);
   const [error, setError] = useState<{ name: string; message: string } | null>(null);
@@ -27,6 +29,11 @@ export function App() {
 
   const show = (opened: Opened) => {
     setMain(opened);
+    setOther(null);
+    setError(null);
+  };
+  const close = () => {
+    setMain(null);
     setOther(null);
     setError(null);
   };
@@ -50,10 +57,13 @@ export function App() {
     <div className="sheet">
       <header className="masthead">
         <p className="brand">
-          Borderline <span>report viewer</span>
+          Borderline <span>{main ? 'report viewer' : 'data residency test'}</span>
         </p>
         {main && (
           <div className="actions">
+            <button type="button" onClick={close}>
+              Overview
+            </button>
             <FileButton label="Open another" onFile={(f) => open(f, show)} />
             <FileButton label="Compare with earlier" onFile={(f) => open(f, setOther)} />
             {main.demo && !other && (
@@ -101,20 +111,12 @@ export function App() {
           />
         </main>
       ) : (
-        <main className="landing" onDragOver={(e) => e.preventDefault()} onDrop={drop}>
-          <h1>See which customer data left, who got it, and which borders it crossed.</h1>
-          <p>
-            Open the <code>report.json</code> written by <code>borderline run</code>. The file is read inside this
-            page and is not sent anywhere.
-          </p>
-          <div className="actions">
-            <FileButton primary label="Open a report" onFile={(f) => open(f, show)} />
-            <button type="button" onClick={() => show(demo(current, 'demo report'))}>
-              View the synthetic demo
-            </button>
-          </div>
-          <p className="fine">You can also drop a file here. The limit is {MAX_BYTES / 1024 / 1024} MB.</p>
-        </main>
+        <Landing
+          results={results}
+          onDrop={drop}
+          fileButton={<FileButton primary label="Open a report" onFile={(f) => open(f, show)} />}
+          onOpenDemo={() => show(demo(current, 'demo report'))}
+        />
       )}
     </div>
   );

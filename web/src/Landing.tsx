@@ -1,0 +1,260 @@
+import { useEffect, useState, type DragEvent, type ReactNode } from 'react';
+import current from './demo/current.json';
+import { MAX_BYTES, parseReport } from './report';
+import { Route, Routes } from './Route';
+import type { DemoBankResults, MatcherScore } from './results';
+import { fieldName, reasonName } from './text';
+
+const REPO_URL = 'https://github.com/vtalla-hq/borderline';
+const RESULTS_URL = `${REPO_URL}/blob/main/docs/RESULTS.md`;
+
+// Four invented routes from the synthetic demo report, showing every line style once.
+const demoReport = parseReport(current);
+const SAMPLE_LEAKS = [
+  demoReport.leaks.find((l) => l.destination.vendor === 'Northwind AI' && l.field === 'postal_code')!,
+  demoReport.leaks.find((l) => l.destination.vendor === 'Maple Logs' && l.field === 'email')!,
+  demoReport.leaks.find((l) => l.destination.vendor === 'Pagecount' && l.field === 'email')!,
+];
+const SAMPLE_GAP = demoReport.unreadable.find((u) => u.reason === 'bypassed_proxy')!;
+
+export function Landing(props: {
+  results: DemoBankResults;
+  onDrop: (e: DragEvent) => void;
+  fileButton: ReactNode;
+  onOpenDemo: () => void;
+}) {
+  const { results } = props;
+  const { plaintext: p, decoder: d, plantedLeaks: total } = results;
+  const [traceRun, setTraceRun] = useState(0);
+  const [tracing, setTracing] = useState(true);
+
+  useEffect(() => {
+    // Drop the animation class once the 700ms trace finishes so resizes or full-page captures don't replay it.
+    const done = window.setTimeout(() => setTracing(false), 750);
+    return () => window.clearTimeout(done);
+  }, [traceRun]);
+
+  const replayTrace = () => {
+    setTracing(true);
+    setTraceRun((n) => n + 1);
+  };
+
+  return (
+    <main className="landing" onDragOver={(e) => e.preventDefault()} onDrop={props.onDrop}>
+      <section className="hero" aria-labelledby="landing-title">
+        <div className="hero-copy">
+          <h1 id="landing-title">
+            {d
+              ? `${d.found} of ${total} planted leaks found with the decoder, against ${p.found} with plain text.`
+              : `${p.found} of ${total} planted leaks found. ${p.unreadable} left unread. ${p.missed} missed.`}
+          </h1>
+          <p className="lede">
+            Borderline tests the claim “your data stays in Canada”. It plants fake customers in a Kubernetes app,
+            watches what leaves the cluster, and reports which field went to which vendor and where. Quebec and Canada
+            are graded separately, and traffic it cannot read is reported as unreadable, never passed as clear.
+          </p>
+          <div className="actions">
+            {props.fileButton}
+            <button type="button" onClick={props.onOpenDemo}>
+              View the synthetic demo
+            </button>
+          </div>
+          <p className="fine">
+            Drop a <code>report.json</code> anywhere on this page (up to {MAX_BYTES / 1024 / 1024}&nbsp;MB). Files are
+            read in your browser and sent nowhere.
+          </p>
+        </div>
+
+        <ScoreLedger results={results} />
+      </section>
+
+      <section className="trace-section" aria-labelledby="trace-title">
+        <div className="section-bar">
+          <h2 id="trace-title">How Borderline maps traffic across borders</h2>
+          <button type="button" className="replay" onClick={replayTrace}>
+            Replay trace
+          </button>
+        </div>
+        <p className="lede">
+          Four invented routes from the synthetic demo report. Red lines carry a planted field; blue lines mark traffic
+          nobody could read. Solid is confirmed, dashed is likely, dotted is unknown, and a line that stops at a border
+          did not cross it.
+        </p>
+        <div className={tracing ? 'trace-map trace-animating' : 'trace-map'} key={traceRun}>
+          <Routes firstLabel="Field or traffic">
+            {SAMPLE_LEAKS.map((leak) => (
+              <Route
+                key={leak.fingerprint}
+                workload={leak.workload}
+                to={leak.destination}
+                what={<strong>{fieldName(leak.field)}</strong>}
+              />
+            ))}
+            <Route
+              gap
+              workload={SAMPLE_GAP.source.workload}
+              to={SAMPLE_GAP.destination}
+              what={
+                <>
+                  <strong>{reasonName(SAMPLE_GAP.reason)}</strong>
+                  <span className="small">{SAMPLE_GAP.detail}</span>
+                </>
+              }
+            />
+          </Routes>
+        </div>
+      </section>
+
+      <section className="verify" aria-labelledby="check-title">
+        <h2 id="check-title">Check it yourself</h2>
+        <div className="verify-grid">
+          <div>
+            <h3>Run the fake bank locally</h3>
+            <pre className="command">
+              <code>make demo</code>
+            </pre>
+            <p className="lede">
+              Creates a throwaway kind cluster, starts a fake bank that leaks on purpose, and prints what left. Needs
+              Linux or WSL with Docker, kind, kubectl, helm, jq and openssl, and no accounts. Took 2 minutes 15 seconds
+              once images were built.
+            </p>
+          </div>
+          <div>
+            <h3>Read the code and run log</h3>
+            <ul className="verify-links">
+              <li>
+                <a href={REPO_URL} rel="noreferrer">
+                  Source code on GitHub
+                </a>
+                <span className="small">
+                  Safety guard, egress proxy, eBPF sensor, report generator and Kubernetes operator.
+                </span>
+              </li>
+              <li>
+                <a href={RESULTS_URL} rel="noreferrer">
+                  Full benchmark results (docs/RESULTS.md)
+                </a>
+                <span className="small">
+                  Exact commands, machine details, run ID and the earlier run that was discarded.
+                </span>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function ScoreLedger({ results }: { results: DemoBankResults }) {
+  const { plaintext: p, decoder: d, plantedLeaks: total } = results;
+  const unreadableByProxy = total - results.proxyReadable;
+
+  return (
+    <div className="score-panel">
+      <h2>Fake demo bank score</h2>
+      <p className="small">
+        Fake bank, {results.customers} fake customers, fake vendors. {total} planted leaks and {results.lookalikes}{' '}
+        harmless lookalikes.
+      </p>
+
+      <div className="tallies">
+        <TallyStrip score={p} total={total} />
+        {d && <TallyStrip score={d} total={total} />}
+        <ul className="tally-legend" aria-hidden="true">
+          <li>
+            <span className="swatch found" /> Found
+          </li>
+          <li>
+            <span className="swatch unread" /> Unreadable
+          </li>
+          <li>
+            <span className="swatch missed" /> Missed
+          </li>
+        </ul>
+      </div>
+
+      <table className="borders score-table">
+        <caption className="sr-only">
+          {d ? 'Comparison of plain-text search and nested decoder on the fake demo bank' : 'Plain-text search score on the fake demo bank'}
+        </caption>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">{d ? 'Plain text' : p.label}</th>
+            {d && <th scope="col">{d.label}</th>}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">Found (of {total})</th>
+            <td className="num-red">{p.found}</td>
+            {d && <td className="num-red">{d.found}</td>}
+          </tr>
+          <tr>
+            <th scope="row">Unreadable traffic</th>
+            <td className="num-blue">{p.unreadable}</td>
+            {d && <td className="num-blue">{d.unreadable}</td>}
+          </tr>
+          <tr>
+            <th scope="row">Missed</th>
+            <td>{p.missed}</td>
+            {d && <td>{d.missed}</td>}
+          </tr>
+          <tr>
+            <th scope="row">False alarms</th>
+            <td>
+              {p.falseAlarms} <span className="small">in {p.findings}</span>
+            </td>
+            {d && (
+              <td>
+                {d.falseAlarms} <span className="small">in {d.findings}</span>
+              </td>
+            )}
+          </tr>
+        </tbody>
+      </table>
+
+      <p className="fine score-note">
+        A proxy can read {results.proxyReadable} of the {total} leaks; the other {unreadableByProxy} skip or refuse it
+        and appear among the unreadable traffic.{' '}
+        {d ? (
+          <>
+            Plain-text run <code>{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped, {p.date}); decoder
+            run <code>{d.runId}</code> ({d.captures} captures, {d.droppedEvents} dropped, {d.date}).
+          </>
+        ) : (
+          <>
+            Run <code>{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped, {p.date}). A nested decoder is
+            being built now; its score will appear beside this column once measured.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+function TallyStrip({ score, total }: { score: MatcherScore; total: number }) {
+  const cells = [
+    ...Array.from({ length: score.found }, () => 'found' as const),
+    ...Array.from({ length: score.unreadable }, () => 'unread' as const),
+    ...Array.from({ length: score.missed }, () => 'missed' as const),
+  ];
+  const summary = `${score.label}: ${score.found} of ${total} found, ${score.unreadable} unreadable, ${score.missed} missed, ${score.falseAlarms} false alarms.`;
+
+  return (
+    <div className="tally-group">
+      <p className="tally-title">
+        <span>{score.label}</span>
+        <strong>
+          {score.found}/{total}
+        </strong>
+      </p>
+      <div className="tally-strip" role="img" aria-label={summary}>
+        {cells.map((kind, i) => (
+          <span key={i} className={`tally-cell ${kind}`} />
+        ))}
+      </div>
+    </div>
+  );
+}

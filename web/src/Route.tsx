@@ -54,10 +54,10 @@ const Border = ({ name, crossing }: { name: string; crossing: Crossing }) => (
   </div>
 );
 
-export const Routes = ({ children, gap }: { children: ReactNode; gap?: boolean }) => (
+export const Routes = ({ children, gap, firstLabel }: { children: ReactNode; gap?: boolean; firstLabel?: string }) => (
   <div className="map">
     <div className="map-head" aria-hidden="true">
-      <span>{gap ? 'Contents' : 'Field'}</span>
+      <span>{firstLabel ?? (gap ? 'Contents' : 'Field')}</span>
       <span>Service</span>
       <span>Vendor</span>
       <span>Quebec border</span>
