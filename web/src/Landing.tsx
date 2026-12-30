@@ -63,8 +63,9 @@ export function Landing(props: {
           </h1>
           <p className="lede">
             Borderline tests the claim “your data stays in Canada”. It plants fake customers in a Kubernetes app,
-            watches what leaves the cluster, and reports which field went to which vendor, and probably where. Quebec and Canada
-            are graded separately, and traffic it cannot read is reported as unreadable, never passed as clear.
+            watches egress with a proxy and an eBPF socket sensor, and reports which field went to which vendor, and
+            probably where. Quebec and Canada are graded separately, and traffic it cannot read is reported as
+            unreadable, never passed as clear.
           </p>
           <div className="actions">
             {props.fileButton}
@@ -89,10 +90,24 @@ export function Landing(props: {
           </button>
         </div>
         <p className="lede">
-          Four invented routes, not from the scored run. Red lines carry a planted field; blue lines mark traffic
-          Borderline could not read. Solid is confirmed, dashed is likely, dotted is unknown, and a line that stops at a border
-          probably did not cross it.
+          Four invented routes, not from the scored run. Coral and amber lines carry a planted field across a border,
+          teal stays domestic, and indigo marks traffic Borderline could not read. Solid is confirmed, dashed is likely,
+          dotted is unknown, and a line that stops at a border probably did not cross it.
         </p>
+        <ul className="map-legend" aria-hidden="true">
+          <li>
+            <span className="legend-line confirmed" /> Confirmed crossing
+          </li>
+          <li>
+            <span className="legend-line likely" /> Likely crossing
+          </li>
+          <li>
+            <span className="legend-line domestic" /> Stayed domestic
+          </li>
+          <li>
+            <span className="legend-line gap" /> Unreadable / eBPF bypass
+          </li>
+        </ul>
         <div ref={map}>
           <div className="trace-map" key={traceRun}>
             <Routes firstLabel="Field or traffic">
@@ -126,7 +141,7 @@ export function Landing(props: {
           <div>
             <h3>Run the fake bank locally</h3>
             <pre className="command">
-              <code>make demo</code>
+              <code translate="no">make demo</code>
             </pre>
             <p className="lede">
               Creates a throwaway kind cluster, starts a fake bank that leaks on purpose, and prints what left. Needs
@@ -163,12 +178,17 @@ export function Landing(props: {
 }
 
 function ScoreLedger({ results }: { results: DemoBankResults }) {
-  const { plaintext: p, decoder: d, plantedLeaks: total } = results;
+  const { plaintext: p, decoder: d, plantedLeaks: total, checks } = results;
   const unreadableByProxy = total - results.proxyReadable;
 
   return (
     <div className="score-panel">
-      <h2>Fake demo bank score</h2>
+      <div className="panel-head">
+        <h2>Fake demo bank score</h2>
+        <span className="telemetry-tag" translate="no">
+          {d ? (d.commit ?? d.date) : (p.commit ?? p.date)}
+        </span>
+      </div>
       <p className="small">
         Fake bank, {results.customers} fake customers, fake vendors. {total} planted leaks and {results.lookalikes}{' '}
         harmless lookalikes.
@@ -192,7 +212,9 @@ function ScoreLedger({ results }: { results: DemoBankResults }) {
 
       <table className="borders score-table">
         <caption className="sr-only">
-          {d ? 'Comparison of plain-text search and nested decoder on the fake demo bank' : 'Plain-text search score on the fake demo bank'}
+          {d
+            ? 'Comparison of plain-text search and nested decoder on the fake demo bank'
+            : 'Plain-text search score on the fake demo bank'}
         </caption>
         <thead>
           <tr>
@@ -209,13 +231,13 @@ function ScoreLedger({ results }: { results: DemoBankResults }) {
           </tr>
           <tr>
             <th scope="row">Unreadable traffic</th>
-            <td className="num-blue">{p.unreadable}</td>
-            {d && <td className="num-blue">{d.unreadable}</td>}
+            <td className="num-indigo">{p.unreadable}</td>
+            {d && <td className="num-indigo">{d.unreadable}</td>}
           </tr>
           <tr>
             <th scope="row">Missed</th>
-            <td>{p.missed}</td>
-            {d && <td>{d.missed}</td>}
+            <td className={p.missed === 0 ? 'num-teal' : undefined}>{p.missed}</td>
+            {d && <td className={d.missed === 0 ? 'num-teal' : undefined}>{d.missed}</td>}
           </tr>
           <tr>
             <th scope="row">False alarms</th>
@@ -223,7 +245,7 @@ function ScoreLedger({ results }: { results: DemoBankResults }) {
               {p.falseAlarms} <span className="small">in {p.findings}</span>
             </td>
             {d && (
-              <td>
+              <td className={d.falseAlarms > 0 ? 'num-amber' : undefined}>
                 {d.falseAlarms} <span className="small">in {d.findings}</span>
               </td>
             )}
@@ -231,19 +253,44 @@ function ScoreLedger({ results }: { results: DemoBankResults }) {
         </tbody>
       </table>
 
+      {d && results.falseAlarmNote && (
+        <p className="known-bug">
+          <strong>Known attribution bug:</strong> {results.falseAlarmNote}
+        </p>
+      )}
+
+      {d && checks && (
+        <dl className="engine-checks">
+          <div>
+            <dt>Race detector ({checks.commit})</dt>
+            <dd>
+              <code>{checks.raceTestsPassed}</code> passed, {checks.raceTestsSkipped} skipped ({checks.raceDurationSec}
+              &nbsp;s)
+            </dd>
+          </div>
+          <div>
+            <dt>FuzzDecoder ({checks.fuzzMinutes}&nbsp;min)</dt>
+            <dd>
+              <code>{checks.fuzzRuns.toLocaleString('en-CA')}</code> runs, 0 failures (gzip-bomb &amp; depth guards)
+            </dd>
+          </div>
+        </dl>
+      )}
+
       <p className="fine score-note">
         A proxy can read {results.proxyReadable} of the {total} leaks; the other {unreadableByProxy} skip or refuse it
-        and appear among the unreadable traffic. {d && results.falseAlarmNote} Each score is one run of under a minute and
-        says nothing about real applications.{' '}
+        and appear among the unreadable traffic (plus 1 zip file flagged as not decoded). Each score is one run of under
+        a minute and says nothing about real applications.{' '}
         {d ? (
           <>
-            Plain-text run <code>{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped, {p.date}); decoder
-            run <code>{d.runId}</code> ({d.captures} captures, {d.droppedEvents} dropped, {d.date}).
+            Plain-text run <code translate="no">{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped,{' '}
+            {p.date}); decoder run <code translate="no">{d.runId}</code> ({d.captures} captures, {d.droppedEvents}{' '}
+            dropped, {d.date}).
           </>
         ) : (
           <>
-            Run <code>{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped, {p.date}). A nested decoder is
-            being built now; its score will appear beside this column once measured.
+            Run <code translate="no">{p.runId}</code> ({p.captures} captures, {p.droppedEvents} dropped, {p.date}). A
+            nested decoder is being built now; its score will appear beside this column once measured.
           </>
         )}
       </p>

@@ -13,7 +13,8 @@ import {
   type NumberedLeak,
 } from './analysis';
 import type { Finding, Leak, Report, Unreadable } from './report';
-import { Address, Borders, Route, Routes } from './Route';
+import { DEMO_RESULTS } from './results';
+import { Address, Borders, locationTone, Route, Routes } from './Route';
 import { Code, crossingText, fieldName, methodName, orUnknown, placeName, Raw, reasonName, Time, visible } from './text';
 
 const HEADLINES = {
@@ -29,6 +30,7 @@ export function ReportView(props: { report: Report; name: string; other: Other; 
   const [filters, setFilters] = useState(NO_FILTERS);
   // A new object for every click, so choosing the same leak twice still moves there.
   const [target, setTarget] = useState<{ number: number } | null>(null);
+  const [hoveredRoute, setHoveredRoute] = useState<number | null>(null);
 
   const leaks = useMemo<NumberedLeak[]>(() => report.leaks.map((l, i) => ({ ...l, number: i + 1 })), [report]);
   const { perLeak, unlisted } = useMemo(() => findingsByLeak(report), [report]);
@@ -57,13 +59,37 @@ export function ReportView(props: { report: Report; name: string; other: Other; 
             <h2 id="map-title">Where each field went</h2>
             <p className="lede">
               Each line runs from a field to the place its receiver appears to be. A solid line is confirmed, a dashed
-              line is likely, a dotted line is unknown, and a line that stops at a border did not cross it.
+              line is likely, a dotted line is unknown, and a line that stops at a border did not cross it. Select any
+              field link to jump to its packet evidence below.
             </p>
+            <ul className="map-legend" aria-hidden="true">
+              <li>
+                <span className="legend-line confirmed" /> Confirmed crossing
+              </li>
+              <li>
+                <span className="legend-line likely" /> Likely crossing
+              </li>
+              <li>
+                <span className="legend-line domestic" /> Stayed domestic
+              </li>
+              <li>
+                <span className="legend-line unknown" /> Unknown border
+              </li>
+            </ul>
             <FilterBar leaks={leaks} filters={filters} onChange={setFilters} shown={shown.length} />
             {roads.length > 0 && (
               <Routes>
                 <Paged items={roads} step={50}>
-                  {(group, i) => <LeakRoute key={i} group={group} findings={perLeak} goTo={goTo} />}
+                  {(group, i) => (
+                    <LeakRoute
+                      key={i}
+                      group={group}
+                      findings={perLeak}
+                      goTo={goTo}
+                      active={hoveredRoute === i || group.some((l) => l.number === target?.number)}
+                      onHover={(hovered) => setHoveredRoute(hovered ? i : null)}
+                    />
+                  )}
                 </Paged>
               </Routes>
             )}
@@ -73,7 +99,14 @@ export function ReportView(props: { report: Report; name: string; other: Other; 
             {shown.length === 0 && <p>No leak matches the filters.</p>}
             <ol className="leaks">
               <Paged items={shown} step={25} atLeast={shown.findIndex((l) => l.number === target?.number) + 1}>
-                {(leak) => <LeakEvidence key={leak.number} leak={leak} findings={perLeak[leak.number - 1]!} />}
+                {(leak) => (
+                  <LeakEvidence
+                    key={leak.number}
+                    leak={leak}
+                    findings={perLeak[leak.number - 1]!}
+                    targeted={target?.number === leak.number}
+                  />
+                )}
               </Paged>
             </ol>
           </section>
@@ -131,8 +164,7 @@ function VerdictBlock(props: {
   return (
     <section className="verdict" data-verdict={verdict}>
       <p className="docket">
-        Run <Code>{report.run.id}</Code> in <Code>{report.run.namespace}</Code>, from{' '}
-        <Raw>{props.name}</Raw>
+        Run <Code>{report.run.id}</Code> in <Code>{report.run.namespace}</Code>, from <Raw>{props.name}</Raw>
       </p>
       <h1 ref={props.headingRef} tabIndex={-1}>
         {HEADLINES[verdict]}
@@ -185,6 +217,13 @@ function VerdictBlock(props: {
 function BorderTable({ leaks }: { leaks: Leak[] }) {
   const count = (side: 'left_quebec' | 'left_canada', result: string) =>
     leaks.filter((l) => crossingText(l.destination.location[side]) === result).length;
+  const rows: [string, string][] = [
+    ['Yes, confirmed', 'confirmed'],
+    ['Yes, likely', 'likely'],
+    ['Unknown', 'unknown'],
+    ['No, likely', 'domestic'],
+    ['No, confirmed', 'domestic'],
+  ];
   return (
     <table className="borders">
       <caption>Leaks by border crossed</caption>
@@ -196,13 +235,17 @@ function BorderTable({ leaks }: { leaks: Leak[] }) {
         </tr>
       </thead>
       <tbody>
-        {['Yes, confirmed', 'Yes, likely', 'Unknown', 'No, likely', 'No, confirmed'].map((result) => (
-          <tr key={result}>
-            <th scope="row">{result}</th>
-            <td>{count('left_quebec', result)}</td>
-            <td>{count('left_canada', result)}</td>
-          </tr>
-        ))}
+        {rows.map(([result, tone]) => {
+          const qc = count('left_quebec', result);
+          const ca = count('left_canada', result);
+          return (
+            <tr key={result} data-tone={tone}>
+              <th scope="row">{result}</th>
+              <td className={qc > 0 ? `tone-${tone}` : 'tone-zero'}>{qc}</td>
+              <td className={ca > 0 ? `tone-${tone}` : 'tone-zero'}>{ca}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -277,12 +320,21 @@ function GapRoute({ group }: { group: Unreadable[] }) {
   );
 }
 
-function LeakRoute(props: { group: NumberedLeak[]; findings: Finding[][]; goTo: (n: number) => void }) {
+function LeakRoute(props: {
+  group: NumberedLeak[];
+  findings: Finding[][];
+  goTo: (n: number) => void;
+  active: boolean;
+  onHover: (hovered: boolean) => void;
+}) {
   const { group } = props;
   const { workload, destination } = group[0]!;
   const addresses = new Set(group.flatMap((l) => props.findings[l.number - 1]!.map((f) => f.destination.ip))).size;
   return (
     <Route
+      interactive
+      active={props.active}
+      onHover={props.onHover}
       workload={workload}
       to={destination}
       what={
@@ -372,10 +424,11 @@ function FilterBar(props: { leaks: Leak[]; filters: Filters; onChange: (f: Filte
   );
 }
 
-function LeakEvidence({ leak, findings }: { leak: NumberedLeak; findings: Finding[] }) {
+function LeakEvidence({ leak, findings, targeted }: { leak: NumberedLeak; findings: Finding[]; targeted?: boolean }) {
   const to = leak.destination;
+  const tone = locationTone(to.location);
   return (
-    <li className="leak">
+    <li className="leak" data-tone={tone} data-targeted={targeted ? 'true' : undefined}>
       <div className="leak-head">
         <h3 id={`leak-${leak.number}`} tabIndex={-1}>
           <span className="number">{leak.number}.</span> {fieldName(leak.field)} sent by{' '}
@@ -400,10 +453,56 @@ function LeakEvidence({ leak, findings }: { leak: NumberedLeak; findings: Findin
   );
 }
 
+function UnwrapPipeline({ evidence: e }: { evidence: Finding['evidence'] }) {
+  const source =
+    e.part === 'header' && e.header ? (
+      <>
+        HTTP header <Raw>{e.header}</Raw>
+      </>
+    ) : e.part === 'url' ? (
+      'HTTP URL'
+    ) : e.part === 'body' ? (
+      'HTTP body'
+    ) : (
+      <Raw>{e.part}</Raw>
+    );
+  const plainSight = e.steps.length === 0 && e.joined_with.length === 0;
+  return (
+    <ol className="pipeline" aria-label="Decoder unwrap pipeline">
+      <li className="pipe-stage pipe-source" translate="no">
+        <span>{source}</span>
+      </li>
+      {plainSight ? (
+        <li className="pipe-stage pipe-plain">
+          <span>plain sight</span>
+        </li>
+      ) : (
+        <>
+          {e.steps.map((step, i) => (
+            <li key={i} className="pipe-stage pipe-decode" translate="no">
+              <span>
+                <Raw>{step}</Raw>
+              </span>
+            </li>
+          ))}
+          {e.joined_with.length > 0 && (
+            <li className="pipe-stage pipe-split">
+              <span>split-chunk join ({e.joined_with.length + 1}&nbsp;reqs)</span>
+            </li>
+          )}
+        </>
+      )}
+      <li className="pipe-stage pipe-match" translate="no">
+        <span>@{e.offset}B</span>
+      </li>
+    </ol>
+  );
+}
+
 function FindingItem({ finding: f, named }: { finding: Finding; named?: boolean }) {
   const e = f.evidence;
   return (
-    <li>
+    <li className="finding-card">
       <p className="finding-head">
         {named && <strong>{fieldName(f.field)}, </strong>}
         <strong>
@@ -411,6 +510,7 @@ function FindingItem({ finding: f, named }: { finding: Finding; named?: boolean 
         </strong>
         , <Time>{f.found_at}</Time>
       </p>
+      <UnwrapPipeline evidence={e} />
       <Excerpt text={e.excerpt} value={f.marker.value} />
       <dl>
         <dt>Found in</dt>
@@ -423,7 +523,7 @@ function FindingItem({ finding: f, named }: { finding: Finding; named?: boolean 
             </>
           )}{' '}
           of{' '}
-          <code>
+          <code translate="no">
             <Raw>{e.method}</Raw> <Raw>{e.path}</Raw>
           </code>
           , at byte {e.offset}
@@ -497,7 +597,7 @@ function Excerpt({ text, value }: { text: string; value: string }) {
   const at = value ? text.indexOf(value) : -1;
   return (
     <blockquote>
-      <code>
+      <code translate="no">
         {at < 0 ? (
           <Raw>{text}</Raw>
         ) : (
@@ -645,6 +745,7 @@ function CompareBlock(props: { current: Report; leaks: NumberedLeak[]; other: No
 function RunBlock({ report }: { report: Report }) {
   const { run, coverage: c } = report;
   const n = (value: number) => value.toLocaleString('en-CA');
+  const { plaintext: p, decoder: d, checks, plantedLeaks: total, falseAlarmNote } = DEMO_RESULTS;
   const facts: [string, ReactNode][] = [
     ['Started', <Time>{run.started_at}</Time>],
     ['Finished', run.finished_at ? <Time>{run.finished_at}</Time> : 'Not finished'],
@@ -673,6 +774,54 @@ function RunBlock({ report }: { report: Report }) {
       <p className="lede">
         <strong>Notice in the file:</strong> {report.notice ? <Raw>{report.notice}</Raw> : 'none.'}
       </p>
+      {d && checks && (
+        <details className="engine-telemetry">
+          <summary>Detection engine benchmarks &amp; known limits (docs/RESULTS.md)</summary>
+          <dl className="engine-grid">
+            <div>
+              <dt>Nested decoder ({d.runId})</dt>
+              <dd>
+                <strong>
+                  {d.found}/{total}
+                </strong>{' '}
+                planted leaks caught, <strong>{d.missed}</strong> missed ({d.captures} captures, {d.droppedEvents}{' '}
+                dropped)
+              </dd>
+            </div>
+            <div>
+              <dt>Plain-text baseline ({p.runId})</dt>
+              <dd>
+                <strong>
+                  {p.found}/{total}
+                </strong>{' '}
+                caught, {p.missed} missed, {p.falseAlarms} false alarms in {p.findings} findings
+              </dd>
+            </div>
+            <div>
+              <dt>Unreadable via eBPF / TLS</dt>
+              <dd>
+                <strong>
+                  {d.unreadable}/{total}
+                </strong>{' '}
+                flagged (4 skipped or refused proxy, 1 zip not decoded)
+              </dd>
+            </div>
+            <div>
+              <dt>Verification ({checks.commit})</dt>
+              <dd>
+                <code>{checks.raceTestsPassed}</code> race tests passed ({checks.raceDurationSec}&nbsp;s);{' '}
+                <code>FuzzDecoder</code> {checks.fuzzRuns.toLocaleString('en-CA')} runs clean ({checks.fuzzMinutes}
+                &nbsp;min, gzip-bomb &amp; depth guards)
+              </dd>
+            </div>
+          </dl>
+          {falseAlarmNote && (
+            <p className="known-bug">
+              <strong>Known attribution bug:</strong> {falseAlarmNote}
+            </p>
+          )}
+        </details>
+      )}
     </section>
   );
 }

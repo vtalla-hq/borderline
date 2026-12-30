@@ -200,3 +200,18 @@ it('shows a side-by-side score comparison once a decoder score is provided', () 
   expect(screen.getByText(/r001-deadbeef/)).toBeInTheDocument();
   expect(screen.queryByText(/being built now/i)).not.toBeInTheDocument();
 });
+
+it('renders unwrap pipeline stages and verified engine benchmarks on a report', async () => {
+  await openReport(rawCurrent());
+  const pipelines = await screen.findAllByRole('list', { name: 'Decoder unwrap pipeline' });
+  expect(pipelines.length).toBeGreaterThan(0);
+  const texts = pipelines.map((p) => p.textContent);
+  expect(texts.some((t) => t?.includes('HTTP body') && t?.includes('plain sight'))).toBe(true);
+  expect(texts.some((t) => t?.includes('json') && t?.includes('base64') && t?.includes('gzip'))).toBe(true);
+  expect(texts.some((t) => t?.includes('split-chunk join (2'))).toBe(true);
+
+  const runSection = screen.getByRole('region', { name: 'About this run' });
+  expect(runSection).toHaveTextContent('15/20');
+  expect(runSection).toHaveTextContent('949,180');
+  expect(runSection).toHaveTextContent('10 of 90 findings');
+});
