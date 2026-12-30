@@ -798,7 +798,7 @@ function RunBlock({ report }: { report: Report }) {
               </dd>
             </div>
             <div>
-              <dt>Unreadable via eBPF / TLS</dt>
+              <dt>Unreadable traffic</dt>
               <dd>
                 <strong>
                   {d.unreadable}/{total}
@@ -809,9 +809,9 @@ function RunBlock({ report }: { report: Report }) {
             <div>
               <dt>Verification ({checks.commit})</dt>
               <dd>
-                <code>{checks.raceTestsPassed}</code> race tests passed ({checks.raceDurationSec}&nbsp;s);{' '}
-                <code>FuzzDecoder</code> {checks.fuzzRuns.toLocaleString('en-CA')} runs clean ({checks.fuzzMinutes}
-                &nbsp;min, gzip-bomb &amp; depth guards)
+                <code>{checks.raceTestsPassed}</code> race tests passed ({checks.raceDurationSec}&nbsp;s; gzip-bomb
+                &amp; depth guards); <code>FuzzDecoder</code> {checks.fuzzRuns.toLocaleString('en-CA')} runs clean (
+                {checks.fuzzMinutes}&nbsp;min)
               </dd>
             </div>
           </dl>

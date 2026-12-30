@@ -265,13 +265,13 @@ function ScoreLedger({ results }: { results: DemoBankResults }) {
             <dt>Race detector ({checks.commit})</dt>
             <dd>
               <code>{checks.raceTestsPassed}</code> passed, {checks.raceTestsSkipped} skipped ({checks.raceDurationSec}
-              &nbsp;s)
+              &nbsp;s; gzip-bomb &amp; depth guards)
             </dd>
           </div>
           <div>
             <dt>FuzzDecoder ({checks.fuzzMinutes}&nbsp;min)</dt>
             <dd>
-              <code>{checks.fuzzRuns.toLocaleString('en-CA')}</code> runs, 0 failures (gzip-bomb &amp; depth guards)
+              <code>{checks.fuzzRuns.toLocaleString('en-CA')}</code> runs, 0 failures
             </dd>
           </div>
         </dl>
